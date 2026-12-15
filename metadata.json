@@ -1,0 +1,6 @@
+{
+  "name": "GlintRec",
+  "description": "تطبيق تسجيل شاشة فيديو احترافي للأندرويد بتصميم Dark Liquid Glass مع دعم الصوت الداخلي والميكروفون ومعرض الفيديوهات والتحديث التلقائي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

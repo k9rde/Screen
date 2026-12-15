@@ -1,0 +1,195 @@
+name: Build & Release GlintRec (APK + AAB)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Android SDK & Build Tools
+        uses: android-actions/setup-android@v3
+
+      - name: Verify Permanent Signing Keystore Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing permanent signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD). Add them in GitHub Repository Settings -> Secrets and variables -> Actions to prevent 'App not installed' conflicts!"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
+          chmod 600 "${RUNNER_TEMP}/release-keystore.jks"
+
+      - name: Bump Monotonic Version in docs/version.json
+        id: bump_version
+        run: |
+          python3 - <<'PY'
+          import json, datetime
+          path = "docs/version.json"
+          with open(path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+          old_code = int(data.get("versionCode", 1))
+          old_name = str(data.get("versionName", "1.0.0")).lstrip("v")
+          parts = [int(p) for p in old_name.split(".")[:3]]
+          while len(parts) < 3:
+              parts.append(0)
+          new_code = old_code + 1
+          parts[2] += 1
+          new_name = f"{parts[0]}.{parts[1]}.{parts[2]}"
+          data["versionCode"] = new_code
+          data["versionName"] = new_name
+          data["releaseDate"] = datetime.date.today().isoformat()
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          print(f"VERSION_CODE={new_code}")
+          print(f"VERSION_NAME={new_name}")
+          with open("version.env", "w") as ef:
+              ef.write(f"VERSION_CODE={new_code}\nVERSION_NAME={new_name}\n")
+          PY
+          cat version.env >> "$GITHUB_OUTPUT"
+          rm -f version.env
+
+      - name: Grant Gradle Wrapper Execute Permission
+        run: chmod +x ./gradlew
+
+      - name: Build Release APK & Release AAB
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease bundleRelease --no-build-cache \
+            -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
+            -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Sign & Align Dual Artifacts (Screen.apk + GlintRec-release.aab)
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/"* | sort -V | tail -n 1)
+          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          RAW_AAB=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+
+          if [ -z "$RAW_APK" ] || [ -z "$RAW_AAB" ]; then
+            echo "::error::Expected both .apk and .aab outputs from Gradle!"
+            exit 1
+          fi
+
+          # Zipalign & Sign APK with v1 + v2 signatures using permanent keystore
+          "${BUILD_TOOLS_DIR}/zipalign" -f -p 4 "$RAW_APK" "${RUNNER_TEMP}/aligned.apk"
+          "${BUILD_TOOLS_DIR}/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-pass "env:STORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "env:KEY_PASSWORD" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out "Screen.apk" \
+            "${RUNNER_TEMP}/aligned.apk"
+          "${BUILD_TOOLS_DIR}/apksigner" verify "Screen.apk"
+
+          # Sign AAB with permanent keystore
+          cp "$RAW_AAB" "GlintRec-release.aab"
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            "GlintRec-release.aab" \
+            "$KEY_ALIAS"
+          jarsigner -verify "GlintRec-release.aab"
+
+          cp "Screen.apk" "docs/Screen.apk"
+
+          # Compute exact APK size in MB and sync docs/version.json & docs/index.html
+          APK_BYTES=$(stat -c%s "Screen.apk")
+          APK_MB=$(python3 -c "print(f'{${APK_BYTES} / (1024 * 1024):.1f}')")
+          echo "APK_SIZE_MB=${APK_MB}" >> "$GITHUB_OUTPUT"
+
+          python3 - <<PY
+          import json, re
+          with open("docs/version.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          data["apkSizeMb"] = "${APK_MB}"
+          with open("docs/version.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          with open("docs/index.html", "r", encoding="utf-8") as f:
+              html = f.read()
+          html = re.sub(
+              r"الإصدار\s+[0-9]+\.[0-9]+\.[0-9]+\s+•\s+GlintRec",
+              f"الإصدار {data['versionName']} • GlintRec",
+              html
+          )
+          with open("docs/index.html", "w", encoding="utf-8") as f:
+              f.write(html)
+          PY
+
+      - name: Clean Temporary Keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/aligned.apk"
+
+      - name: Commit Synced Version Metadata
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/version.json docs/index.html
+          git commit -m "chore: bump version to v${{ steps.bump_version.outputs.VERSION_NAME }} [skip ci]" || true
+          git push || true
+
+      - name: Configure & Upload GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy GitHub Pages
+        uses: actions/deploy-pages@v4
+
+      - name: Publish GitHub Release (APK + Signed AAB)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.bump_version.outputs.VERSION_NAME }}
+          name: GlintRec v${{ steps.bump_version.outputs.VERSION_NAME }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            Screen.apk
+            GlintRec-release.aab

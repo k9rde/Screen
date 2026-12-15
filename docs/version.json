@@ -1,0 +1,15 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "releaseDate": "2026-12-15",
+  "apkSizeMb": "12.4",
+  "apkUrl": "https://k9rde.github.io/Screen/Screen.apk",
+  "releasePageUrl": "https://github.com/k9rde/Screen/releases/latest",
+  "changelog": [
+    "إطلاق تطبيق GlintRec لتسجيل شاشة الفيديو بجودة تصل إلى 1080p و 120Hz",
+    "دعم تسجيل الصوت الداخلي للنظام والميكروفون معاً",
+    "تصميم iOS Liquid Glass متكامل مع شريط تحكم حي في شفافية الزجاج",
+    "معرض ذكي لإدارة التسجيلات، التشغيل الداخلي، والمشاركة السريعة",
+    "نظام تحديثات مباشر داخل التطبيق عبر GitHub Pages و Releases"
+  ]
+}

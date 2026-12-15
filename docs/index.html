@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GlintRec — مسجل الشاشة الاحترافي للأندرويد</title>
+  <style>
+    :root {
+      --bg-1: #050B16;
+      --bg-2: #091B2C;
+      --accent: #38BDF8;
+      --accent-2: #2DD4BF;
+      --glass: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.22);
+      --text: #F8FAFC;
+      --muted: #BBD0EB;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.22), transparent 42%),
+                  radial-gradient(circle at 82% 75%, rgba(45, 212, 191, 0.16), transparent 46%),
+                  linear-gradient(160deg, var(--bg-1), var(--bg-2));
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px 42px;
+    }
+    .container {
+      width: 100%;
+      max-width: 520px;
+      background: var(--glass);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: 30px;
+      padding: 28px 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+    .app-icon {
+      width: 96px;
+      height: 96px;
+      border-radius: 24px;
+      border: 1.5px solid rgba(255, 255, 255, 0.36);
+      box-shadow: 0 12px 32px rgba(56, 189, 248, 0.24);
+      object-fit: cover;
+    }
+    h1 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-align: center;
+    }
+    .tagline {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--muted);
+      text-align: center;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      font-size: 12px;
+      font-weight: 700;
+      color: #E0F2FE;
+      direction: ltr;
+    }
+    .cta-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 20px;
+      border-radius: 20px;
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 800;
+      color: #041320;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.35);
+      transition: transform 0.2s ease;
+    }
+    .cta-btn:active { transform: scale(0.98); }
+    .cards {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .feature-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 15px 16px;
+    }
+    .feature-card h3 {
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 5px;
+      color: #FFFFFF;
+    }
+    .feature-card p {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+    .footer-meta {
+      width: 100%;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .privacy-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .contact-card {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
+      padding: 16px;
+      text-align: center;
+    }
+    .contact-title {
+      color: #38BDF8;
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      text-align: right;
+    }
+    .contact-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      direction: ltr;
+    }
+    .social-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      backdrop-filter: blur(12px);
+    }
+    .social-wa {
+      background: linear-gradient(135deg, #25D366, #128C7E);
+      border: 1.5px solid rgba(255, 255, 255, 0.72);
+      color: #FFFFFF;
+      box-shadow: 0 10px 24px rgba(37, 211, 102, 0.38);
+    }
+    .social-ig {
+      background: linear-gradient(135deg, #FEDA75 0%, #FA7E1E 28%, #D62976 62%, #962FBF 84%, #4F5BD5 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.72);
+      color: #FFFFFF;
+      box-shadow: 0 10px 24px rgba(214, 41, 118, 0.38);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <img src="icon.png" alt="GlintRec App Icon" class="app-icon" />
+    <h1>GlintRec</h1>
+    <p class="tagline">
+      تطبيق تسجيل شاشة فيديو احترافي للأندرويد بتصميم Dark Liquid Glass وسرعة 120Hz، مع جميع ميزات Pro مفتوحة مجاناً بالكامل ودون علامة مائية.
+    </p>
+
+    <div class="pills">
+      <span class="pill">120Hz Smooth</span>
+      <span class="pill">48 Mbps Pro</span>
+      <span class="pill">Internal Audio</span>
+      <span class="pill">Mouse Cursor</span>
+      <span class="pill">AR / EN</span>
+    </div>
+
+    <a class="cta-btn" href="Screen.apk" download>
+      <span>تحميل التطبيق للأندرويد (APK)</span>
+    </a>
+
+    <section class="cards">
+      <article class="feature-card">
+        <h3>جودة سينمائية حتى 120 FPS و 48 Mbps</h3>
+        <p>سجل شاشتك بدقة تصل إلى 1440p QHD وترميز H.264 أو HEVC مع استمرار التسجيل عند قفل الشاشة وميزة الإعادة الفورية حتى دقيقتين مجاناً بالكامل.</p>
+      </article>
+      <article class="feature-card">
+        <h3>صوت النظام الداخلي والميكروفون (320 kbps)</h3>
+        <p>التقط صوت الألعاب والتطبيقات داخلياً أو ادمجه مع صوت الميكروفون بجودة ستيريو تصل إلى 320 kbps مع علامة ماوس عائمة لشروحاتك.</p>
+      </article>
+      <article class="feature-card">
+        <h3>خصوصية محلية 100% ومجلد حفظ مخصص</h3>
+        <p>تحفظ جميع تسجيلاتك في المجلد الذي تختاره محلياً مع تأكيد الحذف ومشغل مدمج وتحديثات مباشرة داخل التطبيق باللغتين العربية والإنجليزية.</p>
+      </article>
+    </section>
+
+    <a class="privacy-link" href="privacy.html">سياسة الخصوصية (Privacy Policy)</a>
+
+    <div class="footer-meta" id="version-line">
+      الإصدار 1.0.0 • GlintRec • Android 7.0+
+    </div>
+
+    <section class="contact-card">
+      <div class="contact-title">للتواصل مع المطور</div>
+      <div class="contact-buttons">
+        <a class="social-btn social-wa" href="https://wa.me/9647746088000" target="_blank" rel="noopener" aria-label="WhatsApp">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.75 14.07c-.24.67-1.39 1.28-1.93 1.35-.49.07-1.12.1-1.81-.11-.42-.13-.95-.31-1.64-.61-2.88-1.24-4.76-4.13-4.9-4.32-.14-.19-1.17-1.56-1.17-2.97 0-1.41.74-2.1 1-2.39.26-.29.57-.36.76-.36h.55c.18 0 .42-.07.66.5.24.58.82 2 .89 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.59.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.41.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.64-.14.26.1 1.66.78 1.94.92.29.14.48.21.55.33.07.12.07.69-.17 1.36z"/></svg>
+        </a>
+        <a class="social-btn social-ig" href="https://instagram.com/0nusn" target="_blank" rel="noopener" aria-label="Instagram">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data && data.versionName) {
+          document.getElementById('version-line').textContent =
+            'الإصدار ' + data.versionName + ' • GlintRec • Android 7.0+';
+        }
+      }).catch(() => {});
+  </script>
+</body>
+</html>

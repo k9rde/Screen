@@ -1,11 +1,80 @@
 <div align="center">
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+<img src="docs/icon.png" alt="GlintRec App Icon" width="110" height="110" style="border-radius: 24px;" />
 
-  <h1>Built with AI Studio</h2>
+# GlintRec
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+**مسجل الشاشة الاحترافي للأندرويد بتصميم Dark Liquid Glass وسرعة 120Hz — جميع مزايا Pro مفتوحة مجاناً بالكامل**
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+[![Latest Release](https://img.shields.io/github/v/release/k9rde/Screen?color=38BDF8&label=Release&style=for-the-badge)](https://github.com/k9rde/Screen/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download-APK-2DD4BF?style=for-the-badge&logo=android&logoColor=white)](https://k9rde.github.io/Screen/Screen.apk)
+[![License](https://img.shields.io/badge/Platform-Android%207.0%2B-818CF8?style=for-the-badge)](https://k9rde.github.io/Screen/)
+
+</div>
+
+تطبيق **GlintRec** يمنحك تجربة تسجيل شاشة فائقة السلاسة بتصميم **Dark Liquid Glass 2.0** شفاف وقابل للتخصيص الحي من الإعدادات، مع دعم كامل لتسجيل الصوت الداخلي والميكروفون، الإعادة الفورية (Instant Replay)، علامة الماوس العائمة، استمرار التسجيل عند قفل الشاشة، دعم اللغتين العربية والإنجليزية، وميزة التحديث المباشر داخل التطبيق دون علامة مائية أو اشتراكات.
+
+---
+
+## المميزات الرئيسية
+
+| الميزة | التفاصيل | الحالة |
+| :--- | :--- | :---: |
+| **جودة ومعدل إطارات فائق** | تسجيل بدقة تصل إلى 1440p QHD و **120 FPS** ومعدل بت حتى **48 Mbps** | `PRO` مجاني |
+| **صوت النظام والميكروفون** | تسجيل الصوت الداخلي (Android 10+) أو الميكروفون أو كليهما بجودة **320 kbps** Stereo/Mono | `PRO` مجاني |
+| **الإعادة الفورية (Instant Replay)** | حفظ آخر 15 إلى **120 ثانية** من الشاشة بضغطة زر مع حساب ذكي للمساحة | `PRO` مجاني |
+| **تصميم Dark Liquid Glass 2.0** | أسطح زجاجية متوهجة بمعدل تحديث 120Hz+ وتحكم حي بشفافية الزجاج | مدمج |
+| **علامة الماوس ومجلد الحفظ** | مؤشر ماوس عائم قابل للتخصيص، اختيار مجلد حفظ مخصص (SAF)، وتأكيد قبل الحذف | مدمج |
+| **استمرار عند قفل الشاشة ولغتان** | حماية ضد التوقف عند إطفاء الشاشة (WakeLock) وواجهة عربية/إنجليزية كاملة | مدمج |
+| **تحديث مباشر داخل التطبيق** | تحميل وتثبيت التحديثات تلقائياً مع شريط تقدم حي وفحص توافق التوقيع | مدمج |
+| **خصوصية محلية 100%** | جميع التسجيلات تحفظ محلياً في جهازك دون رفع أي بيانات | موثوق |
+
+---
+
+## لقطات من التطبيق
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <sub><strong style="color:#38BDF8">VIDEOS & STORAGE</strong></sub><br/>
+      <strong>المعرض والمساحة المتوفرة</strong><br/><br/>
+      <em>تحكم فوري بالتسجيل والمقاطع الفورية</em>
+    </td>
+    <td align="center" width="33%">
+      <sub><strong style="color:#A855F7">VIDEO & AUDIO PRO</strong></sub><br/>
+      <strong>إعدادات فيديو وصوت احترافية</strong><br/><br/>
+      <em>قوالب سريعة ودعم 120Hz و 320 kbps</em>
+    </td>
+    <td align="center" width="33%">
+      <sub><strong style="color:#2DD4BF">LIQUID GLASS UI</strong></sub><br/>
+      <strong>تحكم حي بشفافية الزجاج</strong><br/><br/>
+      <em>استجابة سلسة وتحديث مباشر داخل التطبيق</em>
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## التحميل الرسمي
+
+- **صفحة التحميل الرسمية:** https://k9rde.github.io/Screen/
+- **رابط التحميل المباشر (APK):** https://k9rde.github.io/Screen/Screen.apk
+- **سياسة الخصوصية:** https://k9rde.github.io/Screen/privacy.html
+
+---
+
+<div align="center">
+
+### للتواصل مع المطور
+
+<a href="https://wa.me/9647746088000" target="_blank">
+  <img src="https://img.shields.io/badge/WhatsApp-22C55E?style=for-the-badge&logo=whatsapp&logoColor=white" height="44" alt="WhatsApp" />
+</a>
+&nbsp;&nbsp;
+<a href="https://instagram.com/0nusn" target="_blank">
+  <img src="https://img.shields.io/badge/Instagram-EC4899?style=for-the-badge&logo=instagram&logoColor=white" height="44" alt="Instagram" />
+</a>
 
 </div>
