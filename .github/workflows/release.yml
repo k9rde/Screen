@@ -21,19 +21,35 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
           cache: 'gradle'
 
-      - name: Set up Android SDK & Build Tools
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK Licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -z "$SDK_DIR" ] || [ ! -d "$SDK_DIR" ]; then
+            echo "::error::Android SDK directory not found on runner."
+            exit 1
+          fi
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$SDK_DIR/licenses/android-sdk-license"
+          printf "\nd56f5187479451eabf01fb78af6dfcb131a6481e" >> "$SDK_DIR/licenses/android-sdk-license"
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$SDK_DIR/licenses/android-sdk-preview-license"
+          printf "\n601085b94cd77f0b54ff86406957099ebe79c4d6" > "$SDK_DIR/licenses/android-googletv-license"
+          printf "\n33b6a2b64607f11b759f320ef9dff4ae5c47d97a" > "$SDK_DIR/licenses/google-gdk-license"
+          printf "\ne9acab5b5fbb560a72cfaecce8946896ff6aab9d" > "$SDK_DIR/licenses/mips-android-sysimage-license"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Verify Permanent Signing Keystore Secrets
         env:
@@ -48,6 +64,22 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
           chmod 600 "${RUNNER_TEMP}/release-keystore.jks"
+
+          if keytool -list -keystore "${RUNNER_TEMP}/release-keystore.jks" -storepass "$STORE_PASSWORD" -alias "upload" >/dev/null 2>&1; then
+            cp "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/gradle-keystore.jks"
+          else
+            keytool -importkeystore \
+              -srckeystore "${RUNNER_TEMP}/release-keystore.jks" \
+              -destkeystore "${RUNNER_TEMP}/gradle-keystore.jks" \
+              -srcalias "$KEY_ALIAS" \
+              -destalias "upload" \
+              -srcstorepass "$STORE_PASSWORD" \
+              -srckeypass "$KEY_PASSWORD" \
+              -deststorepass "$STORE_PASSWORD" \
+              -destkeypass "$KEY_PASSWORD" \
+              -noprompt
+          fi
+          chmod 600 "${RUNNER_TEMP}/gradle-keystore.jks"
 
       - name: Bump Monotonic Version in docs/version.json
         id: bump_version
@@ -84,16 +116,11 @@ jobs:
 
       - name: Build Release APK & Release AAB
         env:
-          KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          KEYSTORE_PATH: ${{ runner.temp }}/gradle-keystore.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease bundleRelease --no-build-cache \
-            -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
-            -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
-            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          ./gradlew assembleRelease bundleRelease --no-build-cache
 
       - name: Sign & Align Dual Artifacts (Screen.apk + GlintRec-release.aab)
         env:
@@ -102,7 +129,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/"* | sort -V | tail -n 1)
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(find "$SDK_DIR/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$BUILD_TOOLS_DIR" ] || [ ! -x "${BUILD_TOOLS_DIR}/apksigner" ]; then
+            SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" "build-tools;35.0.0" >/dev/null
+              BUILD_TOOLS_DIR="$SDK_DIR/build-tools/35.0.0"
+            fi
+          fi
+
           RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           RAW_AAB=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
 
@@ -124,8 +160,9 @@ jobs:
             "${RUNNER_TEMP}/aligned.apk"
           "${BUILD_TOOLS_DIR}/apksigner" verify "Screen.apk"
 
-          # Sign AAB with permanent keystore
+          # Strip intermediate signature and sign AAB cleanly with permanent keystore & KEY_ALIAS
           cp "$RAW_AAB" "GlintRec-release.aab"
+          zip -d "GlintRec-release.aab" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" >/dev/null 2>&1 || true
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore "$KEYSTORE_PATH" \
             -storepass "$STORE_PASSWORD" \
@@ -160,9 +197,9 @@ jobs:
               f.write(html)
           PY
 
-      - name: Clean Temporary Keystore
+      - name: Clean Temporary Keystores
         if: always()
-        run: rm -f "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/aligned.apk"
+        run: rm -f "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/gradle-keystore.jks" "${RUNNER_TEMP}/aligned.apk"
 
       - name: Commit Synced Version Metadata
         run: |
@@ -171,17 +208,6 @@ jobs:
           git add docs/version.json docs/index.html
           git commit -m "chore: bump version to v${{ steps.bump_version.outputs.VERSION_NAME }} [skip ci]" || true
           git push || true
-
-      - name: Configure & Upload GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
-
-      - name: Deploy GitHub Pages
-        uses: actions/deploy-pages@v4
 
       - name: Publish GitHub Release (APK + Signed AAB)
         uses: softprops/action-gh-release@v2
@@ -193,3 +219,16 @@ jobs:
           files: |
             Screen.apk
             GlintRec-release.aab
+
+      - name: Configure & Upload GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy GitHub Pages
+        uses: actions/deploy-pages@v4
