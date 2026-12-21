@@ -375,22 +375,6 @@ class MainActivity : ComponentActivity() {
                                     runCatching { startActivity(viewModel.buildBatteryOptimizationIntent()) }
                                 },
                                 onPickSafFolder = { safFolderPickerLauncher.launch(null) },
-                                onExportSettings = {
-                                    coroutineScope.launch {
-                                        val json = viewModel.exportSettingsJson()
-                                        val share = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_SUBJECT, "GlintRec Settings Backup")
-                                            putExtra(Intent.EXTRA_TEXT, json)
-                                        }
-                                        val title = if (settings.language == AppLanguage.ARABIC) {
-                                            "تصدير إعدادات GlintRec"
-                                        } else {
-                                            "Export GlintRec Settings"
-                                        }
-                                        startActivity(Intent.createChooser(share, title))
-                                    }
-                                },
                                 onResetDefaults = viewModel::resetSettingsToDefaults,
                                 onSetLanguage = viewModel::setLanguage,
                                 onSetGlassOpacity = viewModel::setGlassOpacity,
@@ -453,8 +437,8 @@ class MainActivity : ComponentActivity() {
                         ) { data ->
                             Snackbar(
                                 shape = RoundedCornerShape(16.dp),
-                                containerColor = Color(0xFF10203B).copy(alpha = 0.94f),
-                                contentColor = Color.White
+                                containerColor = Color(0xFF0A1B2E).copy(alpha = 0.94f),
+                                contentColor = Color(0xFFF8FAFC)
                             ) {
                                 Text(data.visuals.message, fontWeight = FontWeight.Medium)
                             }

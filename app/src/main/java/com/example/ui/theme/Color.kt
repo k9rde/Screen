@@ -3,30 +3,31 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 object LiquidGlassPalette {
-    // Deep Space Navy -> Dark Ocean Turquoise Canvas (#040914 -> #0A1E33)
-    val DarkCanvasTop = Color(0xFF040914)
-    val DarkCanvasMid = Color(0xFF071528)
-    val DarkCanvasBottom = Color(0xFF0A1F36)
+    // Uplifting Deep Navy-to-Ocean-Teal Dark Liquid Glass Canvas
+    val DarkCanvasTop = Color(0xFF061124)
+    val DarkCanvasMid = Color(0xFF081C33)
+    val DarkCanvasBottom = Color(0xFF072434)
 
-    // Luminous iOS Liquid Glass Aurora Orbs (#38BDF8 & #2DD4BF & #6366F1)
+    // Vibrant Layered Aurora Orbs & Ribbon Waves (Sky Cyan, Turquoise, Ocean Blue, Indigo)
     val OrbSky = Color(0xFF38BDF8)
+    val OrbElectricBlue = Color(0xFF0EA5E9)
     val OrbTeal = Color(0xFF2DD4BF)
-    val OrbDeepCyan = Color(0xFF0284C7)
-    val OrbIndigo = Color(0xFF6366F1)
+    val OrbDeepCyan = Color(0xFF0891B2)
+    val OrbIndigo = Color(0xFF818CF8)
 
-    // Primary CTA Gradient & Brand Accents
+    // Signature Dark Liquid Glass Accents & CTAs
     val AccentSky = Color(0xFF38BDF8)
     val AccentBlue = Color(0xFF0EA5E9)
     val AccentTeal = Color(0xFF2DD4BF)
-    val AccentMint = Color(0xFF34D399)
-    val DarkOnCta = Color(0xFF03101C)
+    val AccentMint = Color(0xFF30D158)
+    val DarkOnCta = Color(0xFF041322)
 
     // Recording & Pro Accents
     val RecordRed = Color(0xFFFF3B30)
     val RecordRedGlow = Color(0xFFFF6961)
-    val ClipViolet = Color(0xFF2DD4BF)
-    val ProGoldStart = Color(0xFFFBBF24)
-    val ProVioletEnd = Color(0xFF38BDF8)
+    val ClipViolet = Color(0xFF38BDF8)
+    val ProGoldStart = Color(0xFFFFD60A)
+    val ProVioletEnd = Color(0xFF2DD4BF)
 
     // Official Brand Colors
     val WhatsAppGreen = Color(0xFF25D366)

@@ -24,24 +24,24 @@ data class LiquidGlassTokens(
 
 val LocalLiquidGlass = staticCompositionLocalOf {
     LiquidGlassTokens(
-        glassOpacity = 0.26f,
+        glassOpacity = 0.20f,
         glassBlurBoost = true,
         primaryText = Color(0xFFF8FAFC),
-        secondaryText = Color(0xFFBBD3EA),
-        cardFillAlpha = 0.26f,
-        borderTopAlpha = 0.56f,
-        borderBottomAlpha = 0.20f
+        secondaryText = Color(0xFFB5CAE0),
+        cardFillAlpha = 0.20f,
+        borderTopAlpha = 0.44f,
+        borderBottomAlpha = 0.14f
     )
 }
 
-private val DarkGlassColorScheme = darkColorScheme(
+private val LiquidGlassColorScheme = darkColorScheme(
     primary = LiquidGlassPalette.AccentSky,
     onPrimary = LiquidGlassPalette.DarkOnCta,
     secondary = LiquidGlassPalette.AccentTeal,
     onSecondary = LiquidGlassPalette.DarkOnCta,
-    tertiary = LiquidGlassPalette.AccentTeal,
+    tertiary = LiquidGlassPalette.OrbElectricBlue,
     background = LiquidGlassPalette.DarkCanvasTop,
-    surface = Color(0xFF0A1D31),
+    surface = Color(0xFF0A1B2E),
     onBackground = Color(0xFFF8FAFC),
     onSurface = Color(0xFFF8FAFC),
     error = LiquidGlassPalette.RecordRed
@@ -50,19 +50,21 @@ private val DarkGlassColorScheme = darkColorScheme(
 @Composable
 fun ScreenTheme(
     language: AppLanguage = AppLanguage.ARABIC,
-    glassOpacity: Float = 0.26f,
+    glassOpacity: Float = 0.20f,
     glassBlurBoost: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val clampedOpacity = glassOpacity.coerceIn(0.04f, 0.90f)
+    val t = ((clampedOpacity - 0.04f) / 0.86f).coerceIn(0f, 1f)
     val tokens = LiquidGlassTokens(
         glassOpacity = clampedOpacity,
         glassBlurBoost = glassBlurBoost,
         primaryText = Color(0xFFF8FAFC),
-        secondaryText = Color(0xFFC3D9F0),
+        secondaryText = Color(0xFFB5CAE0),
         cardFillAlpha = clampedOpacity,
-        borderTopAlpha = (0.46f + (1f - clampedOpacity) * 0.34f).coerceIn(0.38f, 0.84f),
-        borderBottomAlpha = (0.16f + clampedOpacity * 0.16f).coerceIn(0.14f, 0.36f)
+        // Crystal-clear liquid glass catches sharper bright rims; dark frosted glass softens to satin
+        borderTopAlpha = (0.68f - t * 0.42f).coerceIn(0.24f, 0.70f),
+        borderBottomAlpha = (0.26f - t * 0.16f).coerceIn(0.08f, 0.26f)
     )
 
     val layoutDirection = if (language == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -74,7 +76,7 @@ fun ScreenTheme(
         LocalAppStrings provides strings
     ) {
         MaterialTheme(
-            colorScheme = DarkGlassColorScheme,
+            colorScheme = LiquidGlassColorScheme,
             typography = ScreenTypography,
             content = content
         )

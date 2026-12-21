@@ -3,6 +3,7 @@ package com.example
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -49,7 +50,10 @@ class CrashRecoveryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         val errorMessage = intent.getStringExtra(EXTRA_ERROR_MESSAGE).orEmpty()
 
         setContent {
@@ -59,7 +63,7 @@ class CrashRecoveryActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(Color(0xFF0A1426), Color(0xFF102A43), Color(0xFF050B16))
+                                colors = listOf(Color(0xFF050B16), Color(0xFF071525), Color(0xFF091B2C))
                             )
                         )
                         .safeDrawingPadding()
@@ -71,8 +75,8 @@ class CrashRecoveryActivity : ComponentActivity() {
                             .widthIn(max = 460.dp)
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(28.dp))
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(28.dp))
+                            .background(Color(0xFF0D2238).copy(alpha = 0.72f))
+                            .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.30f), RoundedCornerShape(28.dp))
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -81,8 +85,8 @@ class CrashRecoveryActivity : ComponentActivity() {
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF453A).copy(alpha = 0.2f))
-                                .border(1.dp, Color(0xFFFF453A).copy(alpha = 0.5f), CircleShape),
+                                .background(Color(0xFFFF453A).copy(alpha = 0.16f))
+                                .border(1.dp, Color(0xFFFF453A).copy(alpha = 0.42f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -94,14 +98,14 @@ class CrashRecoveryActivity : ComponentActivity() {
                         }
                         Text(
                             text = "حدث توقف غير متوقع",
-                            color = Color.White,
+                            color = Color(0xFFF8FAFC),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = "تم حماية بياناتك وإعداداتك المحلية. يمكنك إعادة تشغيل التطبيق فوراً للاستمرار.",
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = Color(0xFFB5CAE0),
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center
                         )

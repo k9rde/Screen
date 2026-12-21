@@ -58,6 +58,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -120,7 +121,7 @@ fun AmbientAuroraBackground(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            animation = tween(durationMillis = 14000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "aurora_drift"
@@ -139,69 +140,182 @@ fun AmbientAuroraBackground(
             .fillMaxSize()
             .background(bgBrush)
     ) {
-        if (glass.glassBlurBoost) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val orbAlpha = 0.34f
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val boost = if (glass.glassBlurBoost) 1f else 0.55f
 
-                // Top-left luminous cyan bloom
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(LiquidGlassPalette.OrbSky.copy(alpha = orbAlpha), Color.Transparent),
-                        center = Offset(w * (0.18f + drift * 0.16f), h * 0.14f),
-                        radius = w * 0.78f
+            // 1. Top-Left Luminous Ocean-Azure Bloom
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.52f * boost),
+                        LiquidGlassPalette.OrbSky.copy(alpha = 0.18f * boost),
+                        Color.Transparent
                     ),
-                    center = Offset(w * (0.18f + drift * 0.16f), h * 0.14f),
+                    center = Offset(w * (0.14f + drift * 0.20f), h * 0.12f),
+                    radius = w * 0.85f
+                ),
+                center = Offset(w * (0.14f + drift * 0.20f), h * 0.12f),
+                radius = w * 0.85f
+            )
+
+            // 2. Mid-Right Vivid Turquoise-Teal Aurora Sphere
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.44f * boost),
+                        LiquidGlassPalette.OrbDeepCyan.copy(alpha = 0.16f * boost),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * (0.88f - drift * 0.18f), h * 0.34f),
                     radius = w * 0.78f
-                )
+                ),
+                center = Offset(w * (0.88f - drift * 0.18f), h * 0.34f),
+                radius = w * 0.78f
+            )
 
-                // Mid-right vibrant teal aurora bloom
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(LiquidGlassPalette.OrbTeal.copy(alpha = orbAlpha * 0.92f), Color.Transparent),
-                        center = Offset(w * (0.84f - drift * 0.14f), h * 0.44f),
-                        radius = w * 0.74f
+            // 3. Mid-Left Royal Indigo-Violet Depth Orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.40f * boost),
+                        LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.14f * boost),
+                        Color.Transparent
                     ),
-                    center = Offset(w * (0.84f - drift * 0.14f), h * 0.44f),
-                    radius = w * 0.74f
-                )
+                    center = Offset(w * (0.20f + drift * 0.16f), h * 0.62f),
+                    radius = w * 0.76f
+                ),
+                center = Offset(w * (0.20f + drift * 0.16f), h * 0.62f),
+                radius = w * 0.76f
+            )
 
-                // Central diagonal indigo/cyan ribbon so mid-screen glass cards clearly refract light
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(LiquidGlassPalette.OrbDeepCyan.copy(alpha = orbAlpha * 0.68f), Color.Transparent),
-                        center = Offset(w * (0.28f + drift * 0.12f), h * 0.66f),
-                        radius = w * 0.70f
+            // 4. Lower-Right Cyan-Aqua Horizon Glow behind bottom capsule dock
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        LiquidGlassPalette.OrbSky.copy(alpha = 0.42f * boost),
+                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.18f * boost),
+                        Color.Transparent
                     ),
-                    center = Offset(w * (0.28f + drift * 0.12f), h * 0.66f),
-                    radius = w * 0.70f
-                )
-
-                // Lower horizon indigo/cyan bloom behind the floating glass dock
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(LiquidGlassPalette.OrbIndigo.copy(alpha = orbAlpha * 0.64f), Color.Transparent),
-                        center = Offset(w * (0.56f - drift * 0.10f), h * 0.92f),
-                        radius = w * 0.72f
-                    ),
-                    center = Offset(w * (0.56f - drift * 0.10f), h * 0.92f),
+                    center = Offset(w * (0.72f - drift * 0.14f), h * 0.88f),
                     radius = w * 0.72f
+                ),
+                center = Offset(w * (0.72f - drift * 0.14f), h * 0.88f),
+                radius = w * 0.72f
+            )
+
+            // 5. Crisp Flowing Liquid Light Ribbons — makes glass transparency unmistakably visible!
+            val shiftY = drift * h * 0.045f
+            val wave1 = Path().apply {
+                moveTo(-w * 0.1f, h * 0.24f + shiftY)
+                cubicTo(
+                    w * 0.25f, h * 0.08f - shiftY,
+                    w * 0.65f, h * 0.40f + shiftY,
+                    w * 1.1f, h * 0.22f - shiftY
+                )
+                lineTo(w * 1.1f, h * 0.36f - shiftY)
+                cubicTo(
+                    w * 0.65f, h * 0.54f + shiftY,
+                    w * 0.25f, h * 0.20f - shiftY,
+                    -w * 0.1f, h * 0.38f + shiftY
+                )
+                close()
+            }
+            drawPath(
+                path = wave1,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        LiquidGlassPalette.OrbSky.copy(alpha = 0.22f * boost),
+                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.28f * boost),
+                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.16f * boost)
+                    ),
+                    start = Offset(0f, h * 0.14f),
+                    end = Offset(w, h * 0.44f)
+                )
+            )
+            val crest1 = Path().apply {
+                moveTo(-w * 0.1f, h * 0.24f + shiftY)
+                cubicTo(
+                    w * 0.25f, h * 0.08f - shiftY,
+                    w * 0.65f, h * 0.40f + shiftY,
+                    w * 1.1f, h * 0.22f - shiftY
                 )
             }
+            drawPath(
+                path = crest1,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF7DD3FC).copy(alpha = 0.45f * boost),
+                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.42f * boost),
+                        Color.Transparent
+                    )
+                ),
+                style = Stroke(width = 2.6f * density, cap = StrokeCap.Round)
+            )
+
+            val wave2 = Path().apply {
+                moveTo(-w * 0.1f, h * 0.68f - shiftY)
+                cubicTo(
+                    w * 0.32f, h * 0.84f + shiftY,
+                    w * 0.68f, h * 0.48f - shiftY,
+                    w * 1.1f, h * 0.72f + shiftY
+                )
+                lineTo(w * 1.1f, h * 0.86f + shiftY)
+                cubicTo(
+                    w * 0.68f, h * 0.62f - shiftY,
+                    w * 0.32f, h * 0.96f + shiftY,
+                    -w * 0.1f, h * 0.80f - shiftY
+                )
+                close()
+            }
+            drawPath(
+                path = wave2,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.24f * boost),
+                        LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.22f * boost),
+                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.26f * boost)
+                    ),
+                    start = Offset(0f, h * 0.52f),
+                    end = Offset(w, h * 0.88f)
+                )
+            )
+            val crest2 = Path().apply {
+                moveTo(-w * 0.1f, h * 0.68f - shiftY)
+                cubicTo(
+                    w * 0.32f, h * 0.84f + shiftY,
+                    w * 0.68f, h * 0.48f - shiftY,
+                    w * 1.1f, h * 0.72f + shiftY
+                )
+            }
+            drawPath(
+                path = crest2,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.44f * boost),
+                        LiquidGlassPalette.OrbSky.copy(alpha = 0.40f * boost),
+                        Color.Transparent
+                    )
+                ),
+                style = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
+            )
         }
         content()
     }
 }
 
 /**
- * Iconic Multi-Layer Dark Liquid Glass 2.0 Surface with internal diagonal specular sheen
- * and crisp illuminated top-edge rim.
+ * Authentic iOS 26 Liquid Glass Optical Surface:
+ * Ultra-translucent crystal pane with smooth opacity slider interpolation,
+ * bright top-left specular rim refraction, and bottom-edge lens bounce.
  */
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
+    cornerRadius: Dp = 26.dp,
     accentTint: Color? = null,
     onClick: (() -> Unit)? = null,
     contentPadding: Dp = 16.dp,
@@ -211,55 +325,64 @@ fun LiquidGlassCard(
     val shape = RoundedCornerShape(cornerRadius)
     val t = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
 
+    // Authentic iOS-style Liquid Glass opacity sweep:
+    // t=0 (4%): ultra-clear liquid crystal showing full aurora behind + crisp refraction sheen
+    // t=1 (90%): dense dark frosted navy glass for maximum solid contrast
     val topFill = if (accentTint != null) {
-        val baseTop = lerp(accentTint, Color(0xFF0E2540), t * 0.42f)
-        baseTop.copy(alpha = (0.07f + t * 0.72f).coerceIn(0.07f, 0.80f))
+        val glassBase = lerp(accentTint, Color(0xFF07182B), t * 0.88f)
+        glassBase.copy(alpha = (0.06f + t * 0.88f).coerceIn(0.05f, 0.94f))
     } else {
-        val baseTop = lerp(Color(0xFFBFE9FF), Color(0xFF0E2540), t)
-        baseTop.copy(alpha = (0.045f + t * 0.855f).coerceIn(0.045f, 0.90f))
+        val glassTop = lerp(Color(0xFF38BDF8), Color(0xFF071626), t)
+        glassTop.copy(alpha = (0.04f + t * 0.91f).coerceIn(0.03f, 0.95f))
     }
 
     val bottomFill = if (accentTint != null) {
-        val baseBottom = lerp(accentTint.copy(alpha = 1f), Color(0xFF061323), 0.35f + t * 0.55f)
-        baseBottom.copy(alpha = (0.04f + t * 0.78f).coerceIn(0.04f, 0.84f))
+        val glassBottom = lerp(accentTint, Color(0xFF040D1A), t * 0.92f)
+        glassBottom.copy(alpha = (0.03f + t * 0.89f).coerceIn(0.02f, 0.92f))
     } else {
-        val baseBottom = lerp(Color(0xFF38BDF8), Color(0xFF061323), t)
-        baseBottom.copy(alpha = (0.025f + t * 0.855f).coerceIn(0.025f, 0.88f))
+        val glassBottom = lerp(Color(0xFF2DD4BF), Color(0xFF040C17), t)
+        glassBottom.copy(alpha = (0.02f + t * 0.91f).coerceIn(0.015f, 0.93f))
     }
 
     val specularTint = accentTint ?: LiquidGlassPalette.AccentSky
     val borderBrush = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = glass.borderTopAlpha * 0.90f),
-            specularTint.copy(alpha = glass.borderTopAlpha * 0.64f),
-            Color.White.copy(alpha = glass.borderBottomAlpha * 0.82f)
+            Color.White.copy(alpha = glass.borderTopAlpha),
+            specularTint.copy(alpha = glass.borderTopAlpha * 0.75f),
+            Color.White.copy(alpha = glass.borderBottomAlpha)
         )
     )
 
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = LiquidGlassPalette.AccentSky.copy(alpha = 0.35f)),
+            indication = ripple(color = LiquidGlassPalette.AccentSky.copy(alpha = 0.24f)),
             onClick = onClick
         )
     } else Modifier
 
-    val shadowElevation = 5.dp + (10.dp * t)
-    val topSheenAlpha = (0.16f - t * 0.08f).coerceIn(0.06f, 0.18f)
+    val topSheenAlpha = (0.24f * (1f - t * 0.82f)).coerceIn(0.04f, 0.24f)
+    val bottomBounceAlpha = (0.16f * (1f - t * 0.80f)).coerceIn(0.03f, 0.16f)
+    val borderWidth = (1.35f - t * 0.40f).dp
+    // Only apply drop shadow once glass becomes dense/frosted so Android NEVER draws a dark opaque slab inside transparent glass!
+    val shadowMod = if (t > 0.62f) {
+        val sT = ((t - 0.62f) / 0.38f).coerceIn(0f, 1f)
+        Modifier.shadow(
+            elevation = (10f * sT).dp,
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = 0.50f * sT),
+            spotColor = specularTint.copy(alpha = 0.24f * sT)
+        )
+    } else Modifier
 
     Column(
         modifier = modifier
-            .shadow(
-                elevation = shadowElevation,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.25f + t * 0.28f),
-                spotColor = specularTint.copy(alpha = 0.24f)
-            )
+            .then(shadowMod)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(topFill, bottomFill)))
+            .background(Brush.verticalGradient(listOf(topFill, bottomFill)))
             .drawWithContent {
                 drawContent()
-                // Crisp iOS Liquid Glass specular rim along the top edge
+                // Crisp liquid specular reflection along top edge
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
@@ -267,11 +390,22 @@ fun LiquidGlassCard(
                             Color.Transparent
                         ),
                         startY = 0f,
-                        endY = size.height * 0.36f
+                        endY = size.height * 0.28f
+                    )
+                )
+                // Bottom-edge cyan/teal liquid lens bounce
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            specularTint.copy(alpha = bottomBounceAlpha)
+                        ),
+                        startY = size.height * 0.72f,
+                        endY = size.height
                     )
                 )
             }
-            .border(width = 1.1.dp, brush = borderBrush, shape = shape)
+            .border(width = borderWidth, brush = borderBrush, shape = shape)
             .then(clickModifier)
             .padding(contentPadding),
         content = content
@@ -296,15 +430,15 @@ fun GlassIconBadge(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        tint.copy(alpha = 0.24f),
-                        tint.copy(alpha = 0.09f)
+                        tint.copy(alpha = 0.16f),
+                        tint.copy(alpha = 0.06f)
                     )
                 )
             )
             .border(
                 width = 0.9.dp,
                 brush = Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.45f), tint.copy(alpha = 0.35f))
+                    listOf(Color.White.copy(alpha = 0.24f), tint.copy(alpha = 0.28f))
                 ),
                 shape = shape
             ),
@@ -351,14 +485,14 @@ fun CyanTealCtaButton(
                 if (enabled) {
                     drawRect(
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
+                            colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
                             startY = 0f,
                             endY = size.height * 0.5f
                         )
                     )
                 }
             }
-            .border(1.dp, Color.White.copy(alpha = 0.62f), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.38f), shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
@@ -378,6 +512,7 @@ fun GlowingCircleIconButton(
 ) {
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(size)
             .shadow(
                 elevation = 10.dp,
@@ -388,12 +523,12 @@ fun GlowingCircleIconButton(
             .clip(CircleShape)
             .background(
                 Brush.linearGradient(
-                    listOf(glowColor.copy(alpha = 0.26f), glowColor.copy(alpha = 0.12f))
+                    listOf(glowColor.copy(alpha = 0.18f), glowColor.copy(alpha = 0.08f))
                 )
             )
             .border(
                 width = 1.dp,
-                brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), glowColor.copy(alpha = 0.55f))),
+                brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), glowColor.copy(alpha = 0.42f))),
                 shape = CircleShape
             )
             .clickable(onClick = onClick),
@@ -415,33 +550,34 @@ fun LiquidGlassSwitch(
     modifier: Modifier = Modifier
 ) {
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 2.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (checked) 24.dp else 3.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy),
         label = "switch_thumb"
     )
     val trackShape = RoundedCornerShape(50)
 
     Box(
         modifier = modifier
-            .width(52.dp)
-            .height(30.dp)
+            .minimumInteractiveComponentSize()
+            .width(56.dp)
+            .height(32.dp)
             .shadow(
-                elevation = if (checked) 10.dp else 0.dp,
+                elevation = if (checked) 12.dp else 2.dp,
                 shape = trackShape,
-                ambientColor = LiquidGlassPalette.AccentSky.copy(alpha = 0.5f),
-                spotColor = LiquidGlassPalette.AccentTeal.copy(alpha = 0.55f)
+                ambientColor = LiquidGlassPalette.AccentMint.copy(alpha = 0.45f),
+                spotColor = LiquidGlassPalette.AccentSky.copy(alpha = 0.55f)
             )
             .clip(trackShape)
             .background(
                 if (checked) {
                     Brush.linearGradient(listOf(LiquidGlassPalette.AccentSky, LiquidGlassPalette.AccentTeal))
                 } else {
-                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f)))
+                    Brush.linearGradient(listOf(Color(0xFF1A324D), Color(0xFF0E2036)))
                 }
             )
             .border(
                 1.dp,
-                if (checked) Color.White.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.24f),
+                if (checked) Color.White.copy(alpha = 0.55f) else Color(0xFF38BDF8).copy(alpha = 0.24f),
                 trackShape
             )
             .clickable { onCheckedChange(!checked) },
@@ -453,20 +589,23 @@ fun LiquidGlassSwitch(
                     .fillMaxSize()
                     .padding(vertical = 3.dp)
             ) {
+                // Dark-mode iOS 26 elongated pearl-glass pill thumb
                 Box(
                     modifier = Modifier
                         .offset(x = thumbOffset)
-                        .size(24.dp)
-                        .clip(CircleShape)
+                        .width(29.dp)
+                        .height(24.dp)
+                        .shadow(4.dp, RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(50))
                         .background(
-                            Brush.radialGradient(
+                            Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.96f),
-                                    Color.White.copy(alpha = 0.72f)
+                                    Color(0xFFE2E8F0),
+                                    Color(0xFFCBD5E1)
                                 )
                             )
                         )
-                        .border(1.dp, Color.White.copy(alpha = 0.94f), CircleShape)
+                        .border(0.9.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(50))
                 )
             }
         }
@@ -487,30 +626,32 @@ fun LiquidGlassSlider(
         valueRange = valueRange,
         modifier = modifier,
         colors = SliderDefaults.colors(
-            thumbColor = Color.White,
+            thumbColor = Color(0xFFE2E8F0),
             activeTrackColor = LiquidGlassPalette.AccentSky,
-            inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+            inactiveTrackColor = Color.White.copy(alpha = 0.14f)
         ),
         thumb = {
+            // Dark-mode iOS 26 elongated pearl-glass pill slider thumb
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .width(34.dp)
+                    .height(22.dp)
                     .shadow(
-                        elevation = 10.dp,
-                        shape = CircleShape,
-                        ambientColor = LiquidGlassPalette.AccentSky,
-                        spotColor = LiquidGlassPalette.AccentTeal
+                        elevation = 8.dp,
+                        shape = RoundedCornerShape(50),
+                        ambientColor = Color.Black.copy(alpha = 0.55f),
+                        spotColor = LiquidGlassPalette.AccentSky.copy(alpha = 0.40f)
                     )
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(50))
                     .background(
-                        Brush.radialGradient(
+                        Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.95f),
-                                LiquidGlassPalette.AccentSky.copy(alpha = 0.60f)
+                                Color(0xFFE2E8F0),
+                                Color(0xFF94A3B8)
                             )
                         )
                     )
-                    .border(1.2.dp, Color.White.copy(alpha = 0.95f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(50))
             )
         }
     )
@@ -528,54 +669,152 @@ fun LiquidGlassPill(
     val glass = LocalLiquidGlass.current
     val t = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
     val fillBrush = if (selected) {
-        Brush.linearGradient(
+        Brush.verticalGradient(
             listOf(
-                accentColor.copy(alpha = (0.26f + t * 0.16f).coerceIn(0.24f, 0.44f)),
-                LiquidGlassPalette.AccentTeal.copy(alpha = (0.18f + t * 0.16f).coerceIn(0.16f, 0.36f))
+                lerp(accentColor, Color(0xFF0E2B47), 0.35f + t * 0.40f).copy(alpha = (0.28f + t * 0.58f).coerceIn(0.28f, 0.86f)),
+                accentColor.copy(alpha = (0.14f + t * 0.30f).coerceIn(0.14f, 0.46f))
             )
         )
     } else {
-        val pillTop = lerp(Color(0xFFBFE9FF), Color(0xFF0E2540), t)
-        val pillBottom = lerp(Color(0xFF38BDF8), Color(0xFF061323), t)
-        Brush.linearGradient(
+        val pillTop = lerp(Color(0xFF1F4B73), Color(0xFF081829), t)
+        val pillBottom = lerp(Color(0xFF113554), Color(0xFF040C17), t)
+        Brush.verticalGradient(
             listOf(
-                pillTop.copy(alpha = (0.05f + t * 0.77f).coerceIn(0.05f, 0.82f)),
-                pillBottom.copy(alpha = (0.03f + t * 0.73f).coerceIn(0.03f, 0.76f))
+                pillTop.copy(alpha = (0.05f + t * 0.85f).coerceIn(0.05f, 0.90f)),
+                pillBottom.copy(alpha = (0.02f + t * 0.86f).coerceIn(0.02f, 0.88f))
             )
         )
     }
 
-    val borderColor = if (selected) {
-        accentColor.copy(alpha = 0.88f)
+    val borderBrush = if (selected) {
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = (0.72f - t * 0.32f).coerceIn(0.38f, 0.72f)), accentColor.copy(alpha = 0.75f))
+        )
     } else {
-        Color.White.copy(alpha = glass.borderTopAlpha * 0.65f)
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = glass.borderTopAlpha * 0.88f), Color.White.copy(alpha = glass.borderBottomAlpha))
+        )
     }
 
     val clickableMod = if (onClick != null) {
-        Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = accentColor.copy(alpha = 0.35f)),
-            onClick = onClick
-        )
+        Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = Color.White.copy(alpha = 0.16f)),
+                onClick = onClick
+            )
     } else Modifier
 
     Box(
         modifier = modifier
-            .then(
-                if (selected) Modifier.shadow(
-                    elevation = 10.dp,
-                    shape = shape,
-                    ambientColor = accentColor.copy(alpha = 0.35f),
-                    spotColor = LiquidGlassPalette.AccentTeal.copy(alpha = 0.42f)
-                ) else Modifier
-            )
             .clip(shape)
             .background(fillBrush)
-            .border(1.dp, borderColor, shape)
+            .border(1.dp, borderBrush, shape)
             .then(clickableMod),
         contentAlignment = Alignment.Center,
         content = content
     )
+}
+
+/**
+ * iOS 26 Continuous Translucent Capsule Segmented Control.
+ * Houses options inside an outer glass track with raised optical crystal pills for the active option.
+ */
+@Composable
+fun <T> LiquidGlassSegmentedBar(
+    items: List<T>,
+    selectedItem: T,
+    onSelect: (T) -> Unit,
+    labelProvider: (T) -> String,
+    modifier: Modifier = Modifier,
+    badgeCountProvider: ((T) -> Int)? = null,
+    testTagPrefix: String = "segmented"
+) {
+    val glass = LocalLiquidGlass.current
+    val t = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
+    val trackTop = lerp(Color(0xFF1A4266), Color(0xFF071626), t)
+    val trackBottom = lerp(Color(0xFF0F2D4A), Color(0xFF040C17), t)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        trackTop.copy(alpha = (0.06f + t * 0.84f).coerceIn(0.06f, 0.90f)),
+                        trackBottom.copy(alpha = (0.03f + t * 0.86f).coerceIn(0.03f, 0.89f))
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = glass.borderTopAlpha * 0.86f), LiquidGlassPalette.AccentSky.copy(alpha = 0.24f))
+                ),
+                RoundedCornerShape(50)
+            )
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items.forEachIndexed { idx, item ->
+            val selected = item == selectedItem
+            val count = badgeCountProvider?.invoke(item) ?: 0
+            val activeBrush = Brush.verticalGradient(
+                listOf(
+                    Color(0xFF1F4F75).copy(alpha = (0.30f + t * 0.60f).coerceIn(0.28f, 0.90f)),
+                    LiquidGlassPalette.AccentTeal.copy(alpha = (0.16f + t * 0.24f).coerceIn(0.16f, 0.42f))
+                )
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (selected) activeBrush
+                        else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                    )
+                    .then(
+                        if (selected) Modifier.border(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(Color.White.copy(alpha = (0.72f - t * 0.30f).coerceIn(0.38f, 0.72f)), LiquidGlassPalette.AccentTeal.copy(alpha = 0.56f))
+                            ),
+                            RoundedCornerShape(50)
+                        ) else Modifier
+                    )
+                    .clickable { onSelect(item) }
+                    .testTag("${testTagPrefix}_$idx"),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                ) {
+                    Text(
+                        text = labelProvider(item),
+                        color = if (selected) Color.White else glass.secondaryText,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 13.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (count > 0) {
+                        BidiLtrText(
+                            text = "$count",
+                            color = if (selected) Color.White else LiquidGlassPalette.AccentSky,
+                            style = TabularNumberStyle.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -591,7 +830,7 @@ fun ProBadge(modifier: Modifier = Modifier) {
                     )
                 )
             )
-            .border(0.8.dp, Color.White.copy(alpha = 0.60f), RoundedCornerShape(50))
+            .border(0.8.dp, Color.White.copy(alpha = 0.36f), RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -648,8 +887,8 @@ fun GlassShimmerBox(
         ),
         label = "shimmer_shift"
     )
-    val base = Color(0xFF0E2238).copy(alpha = 0.65f)
-    val highlight = LiquidGlassPalette.AccentSky.copy(alpha = 0.24f)
+    val base = Color(0xFF0A1220).copy(alpha = 0.84f)
+    val highlight = LiquidGlassPalette.AccentSky.copy(alpha = 0.14f)
 
     Box(
         modifier = modifier
@@ -693,12 +932,12 @@ fun GlassEmptyStateCard(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                LiquidGlassPalette.AccentSky.copy(alpha = 0.26f),
-                                LiquidGlassPalette.AccentTeal.copy(alpha = 0.14f)
+                                LiquidGlassPalette.AccentSky.copy(alpha = 0.18f),
+                                LiquidGlassPalette.AccentTeal.copy(alpha = 0.08f)
                             )
                         )
                     )
-                    .border(1.2.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -741,7 +980,7 @@ fun GlassEmptyStateCard(
 }
 
 /**
- * Floating Dark Liquid Glass capsule dock with glowing orbital center Record/Stop button.
+ * iOS 26 Floating Liquid Glass Capsule Dock with luminous crystal active pill and optical Record Orb.
  */
 @Composable
 fun GlassBottomNavigationBar(
@@ -758,8 +997,8 @@ fun GlassBottomNavigationBar(
     val isBusy = recordingStatus is RecordingStatus.Countdown || recordingStatus is RecordingStatus.Saving
 
     val dockT = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
-    val dockTop = lerp(Color(0xFFBFE9FF), Color(0xFF0F2640), dockT)
-    val dockBottom = lerp(Color(0xFF38BDF8), Color(0xFF061323), dockT)
+    val dockTop = lerp(Color(0xFF1E4970), Color(0xFF061322), dockT)
+    val dockBottom = lerp(Color(0xFF103252), Color(0xFF030A14), dockT)
 
     Box(
         modifier = modifier
@@ -768,22 +1007,28 @@ fun GlassBottomNavigationBar(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
+        val dockShadowMod = if (dockT > 0.60f) {
+            val sT = ((dockT - 0.60f) / 0.40f).coerceIn(0f, 1f)
+            Modifier.shadow(
+                elevation = (12f * sT).dp,
+                shape = RoundedCornerShape(34.dp),
+                ambientColor = Color.Black.copy(alpha = 0.55f * sT),
+                spotColor = LiquidGlassPalette.AccentSky.copy(alpha = 0.26f * sT)
+            )
+        } else Modifier
+
         Row(
             modifier = Modifier
+                .widthIn(max = 540.dp)
                 .fillMaxWidth()
-                .height(64.dp)
-                .shadow(
-                    elevation = 14.dp + (8.dp * dockT),
-                    shape = RoundedCornerShape(32.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.35f + dockT * 0.30f),
-                    spotColor = LiquidGlassPalette.AccentSky.copy(alpha = 0.28f)
-                )
-                .clip(RoundedCornerShape(32.dp))
+                .height(66.dp)
+                .then(dockShadowMod)
+                .clip(RoundedCornerShape(34.dp))
                 .background(
-                    Brush.linearGradient(
+                    Brush.verticalGradient(
                         listOf(
-                            dockTop.copy(alpha = (0.14f + dockT * 0.78f).coerceIn(0.14f, 0.94f)),
-                            dockBottom.copy(alpha = (0.10f + dockT * 0.82f).coerceIn(0.10f, 0.96f))
+                            dockTop.copy(alpha = (0.06f + dockT * 0.88f).coerceIn(0.06f, 0.94f)),
+                            dockBottom.copy(alpha = (0.03f + dockT * 0.90f).coerceIn(0.03f, 0.93f))
                         )
                     )
                 )
@@ -792,26 +1037,26 @@ fun GlassBottomNavigationBar(
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = (0.18f - dockT * 0.08f).coerceIn(0.08f, 0.18f)),
+                                Color.White.copy(alpha = (0.26f * (1f - dockT * 0.78f)).coerceIn(0.05f, 0.26f)),
                                 Color.Transparent
                             ),
                             startY = 0f,
-                            endY = size.height * 0.42f
+                            endY = size.height * 0.38f
                         )
                     )
                 }
                 .border(
-                    1.1.dp,
+                    1.15.dp,
                     Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.45f),
-                            LiquidGlassPalette.AccentSky.copy(alpha = 0.38f),
-                            LiquidGlassPalette.AccentTeal.copy(alpha = 0.45f)
+                            Color.White.copy(alpha = (0.66f - dockT * 0.38f).coerceIn(0.26f, 0.68f)),
+                            LiquidGlassPalette.AccentSky.copy(alpha = (0.48f - dockT * 0.20f).coerceIn(0.26f, 0.48f)),
+                            LiquidGlassPalette.AccentTeal.copy(alpha = (0.34f - dockT * 0.16f).coerceIn(0.16f, 0.36f))
                         )
                     ),
-                    RoundedCornerShape(32.dp)
+                    RoundedCornerShape(34.dp)
                 )
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -824,7 +1069,7 @@ fun GlassBottomNavigationBar(
                 modifier = Modifier.weight(1f)
             )
 
-            Spacer(modifier = Modifier.width(80.dp))
+            Spacer(modifier = Modifier.width(82.dp))
 
             BottomNavTabItem(
                 label = MainTab.SETTINGS.label(strings.language),
@@ -836,7 +1081,7 @@ fun GlassBottomNavigationBar(
             )
         }
 
-        // Orbital Double-Ring Center Record / Stop Button
+        // Orbital Double-Ring Crystal Liquid Glass Center Record / Stop Button
         val centerScale by animateFloatAsState(
             targetValue = if (isRecording || isReplay) 1.07f else 1.0f,
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -847,7 +1092,7 @@ fun GlassBottomNavigationBar(
                 listOf(LiquidGlassPalette.RecordRed, LiquidGlassPalette.RecordRedGlow)
             )
             else -> Brush.linearGradient(
-                listOf(LiquidGlassPalette.AccentSky, LiquidGlassPalette.AccentTeal)
+                listOf(Color(0xFF7CE2FF), LiquidGlassPalette.AccentBlue)
             )
         }
         val glowSpot = if (isRecording || isReplay) LiquidGlassPalette.RecordRed else LiquidGlassPalette.AccentSky
@@ -855,29 +1100,38 @@ fun GlassBottomNavigationBar(
         Box(
             modifier = Modifier
                 .offset(y = (-14).dp)
-                .size(68.dp)
+                .size(70.dp)
                 .graphicsLayer {
                     scaleX = centerScale
                     scaleY = centerScale
                 }
                 .clip(CircleShape)
-                .background(glowSpot.copy(alpha = 0.22f))
-                .border(1.dp, glowSpot.copy(alpha = 0.52f), CircleShape)
-                .padding(4.dp),
+                .background(Color(0xFF0E253D).copy(alpha = (0.18f + dockT * 0.72f).coerceIn(0.18f, 0.90f)))
+                .border(
+                    1.15.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = (0.72f - dockT * 0.34f).coerceIn(0.36f, 0.72f)),
+                            glowSpot.copy(alpha = 0.58f)
+                        )
+                    ),
+                    CircleShape
+                )
+                .padding(5.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .shadow(
-                        elevation = 20.dp,
+                        elevation = 16.dp,
                         shape = CircleShape,
-                        ambientColor = glowSpot.copy(alpha = 0.55f),
-                        spotColor = glowSpot.copy(alpha = 0.80f)
+                        ambientColor = Color.Black.copy(alpha = 0.50f),
+                        spotColor = glowSpot.copy(alpha = 0.75f)
                     )
                     .clip(CircleShape)
                     .background(centerBrush)
-                    .border(1.8.dp, Color.White.copy(alpha = 0.78f), CircleShape)
+                    .border(1.5.dp, Color.White.copy(alpha = 0.58f), CircleShape)
                     .clickable(enabled = !isBusy, onClick = onCenterRecordClick)
                     .testTag("fab_record_button"),
                 contentAlignment = Alignment.Center
@@ -885,7 +1139,7 @@ fun GlassBottomNavigationBar(
                 Icon(
                     imageVector = if (isRecording || isReplay) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord,
                     contentDescription = if (isRecording || isReplay) strings.stopAndSaveAction else strings.startRecordCta,
-                    tint = if (isRecording || isReplay) Color.White else LiquidGlassPalette.DarkOnCta,
+                    tint = Color.White,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -911,18 +1165,18 @@ private fun BottomNavTabItem(
 
     Row(
         modifier = modifier
-            .height(46.dp)
+            .height(50.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(
                 if (selected) {
-                    Brush.linearGradient(
+                    Brush.verticalGradient(
                         listOf(
-                            LiquidGlassPalette.AccentSky.copy(alpha = 0.26f),
-                            LiquidGlassPalette.AccentTeal.copy(alpha = 0.20f)
+                            Color(0xFF1D4D73).copy(alpha = 0.78f),
+                            LiquidGlassPalette.AccentTeal.copy(alpha = 0.28f)
                         )
                     )
                 } else {
@@ -932,8 +1186,10 @@ private fun BottomNavTabItem(
             .then(
                 if (selected) Modifier.border(
                     1.dp,
-                    LiquidGlassPalette.AccentSky.copy(alpha = 0.68f),
-                    RoundedCornerShape(24.dp)
+                    Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.52f), LiquidGlassPalette.AccentTeal.copy(alpha = 0.52f))
+                    ),
+                    RoundedCornerShape(26.dp)
                 ) else Modifier
             )
             .clickable(onClick = onClick)
@@ -944,7 +1200,7 @@ private fun BottomNavTabItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) LiquidGlassPalette.AccentSky else glass.secondaryText,
+            tint = if (selected) Color.White else glass.secondaryText,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
@@ -976,7 +1232,7 @@ fun DeleteConfirmationDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF02060D).copy(alpha = 0.74f))
+                .background(Color(0xFF010306).copy(alpha = 0.82f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1047,7 +1303,7 @@ fun DeleteConfirmationDialog(
                                         listOf(LiquidGlassPalette.RecordRed, LiquidGlassPalette.RecordRedGlow)
                                     )
                                 )
-                                .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(18.dp))
                                 .clickable { onConfirm(video) }
                                 .testTag("confirm_delete_button"),
                             horizontalArrangement = Arrangement.Center,

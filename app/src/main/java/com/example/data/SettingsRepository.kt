@@ -26,9 +26,7 @@ import com.example.model.VideoOrientation
 import com.example.model.VideoPreset
 import com.example.model.VideoResolution
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import org.json.JSONObject
 
 private val Context.recorderDataStore: DataStore<Preferences> by preferencesDataStore(name = "screen_recorder_prefs")
 
@@ -85,7 +83,7 @@ class SettingsRepository(private val context: Context) {
     val settingsFlow: Flow<RecorderSettings> = context.recorderDataStore.data.map { prefs ->
         RecorderSettings(
             language = enumOrDefault(prefs[Keys.LANGUAGE], AppLanguage.ARABIC),
-            glassOpacity = (prefs[Keys.GLASS_OPACITY] ?: 0.26f).coerceIn(0.04f, 0.90f),
+            glassOpacity = (prefs[Keys.GLASS_OPACITY] ?: 0.20f).coerceIn(0.04f, 0.90f),
             glassBlurBoost = prefs[Keys.GLASS_BLUR_BOOST] ?: true,
             highRefreshRateUi = prefs[Keys.HIGH_REFRESH_RATE_UI] ?: true,
 
@@ -237,38 +235,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun resetDefaults() {
         context.recorderDataStore.edit { it.clear() }
-    }
-
-    suspend fun exportSettingsJson(): String {
-        val c = settingsFlow.first()
-        return JSONObject().apply {
-            put("language", c.language.name)
-            put("glassOpacity", c.glassOpacity.toDouble())
-            put("glassBlurBoost", c.glassBlurBoost)
-            put("highRefreshRateUi", c.highRefreshRateUi)
-            put("keepRecordingScreenOff", c.keepRecordingScreenOff)
-            put("showMouseCursor", c.showMouseCursor)
-            put("cursorStyle", c.cursorStyle.name)
-            put("cursorSize", c.cursorSize.name)
-            put("storagePreset", c.storagePreset.name)
-            put("customSubfolderName", c.customSubfolderName)
-            put("videoPreset", c.videoPreset.name)
-            put("resolution", c.resolution.name)
-            put("frameRate", c.frameRate.name)
-            put("bitrate", c.bitrate.name)
-            put("videoCodec", c.videoCodec.name)
-            put("orientation", c.orientation.name)
-            put("audioMode", c.audioMode.name)
-            put("audioChannels", c.audioChannels.name)
-            put("audioBitrate", c.audioBitrate.name)
-            put("replayQuality", c.replayQuality.name)
-            put("replayLength", c.replayLength.name)
-            put("replayInternalAudio", c.replayInternalAudio)
-            put("replayOrientation", c.replayOrientation.name)
-            put("soundFxEnabled", c.soundFxEnabled)
-            put("hapticsEnabled", c.hapticsEnabled)
-            put("autoCheckUpdates", c.autoCheckUpdates)
-        }.toString(2)
     }
 
     private suspend fun <T> editKey(key: Preferences.Key<T>, value: T) {

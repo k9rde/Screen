@@ -570,11 +570,24 @@ fun ProUnlockedComparisonSheet(onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             val maxCardHeight = maxHeight * 0.88f
+            var sheetDragOffset by remember { mutableFloatStateOf(0f) }
             LiquidGlassCard(
                 modifier = Modifier
                     .widthIn(max = 480.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxCardHeight)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = { sheetDragOffset = 0f },
+                            onDragCancel = { sheetDragOffset = 0f }
+                        ) { _, dragAmount ->
+                            sheetDragOffset += dragAmount
+                            if (sheetDragOffset > 110f) {
+                                sheetDragOffset = 0f
+                                onDismiss()
+                            }
+                        }
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -707,11 +720,24 @@ fun PrivacyPolicySheet(onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             val maxCardHeight = maxHeight * 0.86f
+            var privacyDragOffset by remember { mutableFloatStateOf(0f) }
             LiquidGlassCard(
                 modifier = Modifier
                     .widthIn(max = 480.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxCardHeight)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = { privacyDragOffset = 0f },
+                            onDragCancel = { privacyDragOffset = 0f }
+                        ) { _, dragAmount ->
+                            privacyDragOffset += dragAmount
+                            if (privacyDragOffset > 110f) {
+                                privacyDragOffset = 0f
+                                onDismiss()
+                            }
+                        }
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -806,10 +832,23 @@ fun InAppVideoPlayerSheet(
                 .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
+            var playerDragOffset by remember { mutableFloatStateOf(0f) }
             LiquidGlassCard(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = { playerDragOffset = 0f },
+                            onDragCancel = { playerDragOffset = 0f }
+                        ) { _, dragAmount ->
+                            playerDragOffset += dragAmount
+                            if (playerDragOffset > 110f) {
+                                playerDragOffset = 0f
+                                onDismiss()
+                            }
+                        }
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -66,8 +67,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val feedback = FeedbackManager(application)
     val updateChecker = AppUpdateChecker(application)
 
-    val settings: StateFlow<RecorderSettings> = settingsRepo.settingsFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, RecorderSettings())
+    private val _liveGlassOpacity = MutableStateFlow<Float?>(null)
+
+    val settings: StateFlow<RecorderSettings> = combine(
+        settingsRepo.settingsFlow,
+        _liveGlassOpacity
+    ) { persisted, liveOpacity ->
+        if (liveOpacity != null) persisted.copy(glassOpacity = liveOpacity) else persisted
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, RecorderSettings())
 
     val recordingStatus: StateFlow<RecordingStatus> = ScreenRecordStateHolder.status
 
@@ -327,8 +334,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         feedback.playClick()
         settingsRepo.updateLanguage(language)
     }
-    fun setGlassOpacity(value: Float) = viewModelScope.launch {
-        settingsRepo.updateGlassOpacity(value)
+    fun setGlassOpacity(value: Float) {
+        val clamped = value.coerceIn(0.04f, 0.90f)
+        _liveGlassOpacity.value = clamped
+        viewModelScope.launch {
+            settingsRepo.updateGlassOpacity(clamped)
+        }
     }
     fun setGlassBlurBoost(enabled: Boolean) = viewModelScope.launch {
         feedback.playClick(); settingsRepo.updateGlassBlurBoost(enabled)
@@ -452,12 +463,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         feedback.playPop()
         val isAr = settings.value.language == AppLanguage.ARABIC
         viewModelScope.launch {
+            _liveGlassOpacity.value = null
             settingsRepo.resetDefaults()
             showToast(if (isAr) "تمت استعادة الإعدادات الافتراضية" else "Default settings restored")
         }
     }
-
-    suspend fun exportSettingsJson(): String = settingsRepo.exportSettingsJson()
 
     fun computeResolvedOutputSummary(current: RecorderSettings): String {
         val app = getApplication<Application>()

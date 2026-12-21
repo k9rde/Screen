@@ -10,18 +10,19 @@
       --bg-2: #091B2C;
       --accent: #38BDF8;
       --accent-2: #2DD4BF;
-      --glass: rgba(255, 255, 255, 0.08);
+      --glass: rgba(14, 34, 56, 0.56);
       --border: rgba(255, 255, 255, 0.22);
       --text: #F8FAFC;
-      --muted: #BBD0EB;
+      --muted: #B5CAE0;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
       color: var(--text);
-      background: radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.22), transparent 42%),
-                  radial-gradient(circle at 82% 75%, rgba(45, 212, 191, 0.16), transparent 46%),
+      background: radial-gradient(circle at 16% 14%, rgba(14, 165, 233, 0.34), transparent 46%),
+                  radial-gradient(circle at 84% 72%, rgba(45, 212, 191, 0.26), transparent 48%),
+                  radial-gradient(circle at 46% 52%, rgba(99, 102, 241, 0.20), transparent 55%),
                   linear-gradient(160deg, var(--bg-1), var(--bg-2));
       display: flex;
       justify-content: center;
@@ -31,12 +32,12 @@
       width: 100%;
       max-width: 520px;
       background: var(--glass);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
+      backdrop-filter: blur(28px) saturate(175%);
+      -webkit-backdrop-filter: blur(28px) saturate(175%);
       border: 1px solid var(--border);
       border-radius: 30px;
       padding: 28px 22px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -71,11 +72,11 @@
     .pill {
       padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.20);
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       font-size: 12px;
       font-weight: 700;
-      color: #E0F2FE;
+      color: #BAE6FD;
       direction: ltr;
     }
     .cta-btn {
@@ -103,8 +104,8 @@
       margin-top: 4px;
     }
     .feature-card {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(12, 30, 50, 0.56);
+      border: 1px solid rgba(56, 189, 248, 0.20);
       border-radius: 20px;
       padding: 15px 16px;
     }
@@ -135,8 +136,8 @@
     }
     .contact-card {
       width: 100%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(12, 30, 50, 0.56);
+      border: 1px solid rgba(56, 189, 248, 0.22);
       border-radius: 22px;
       padding: 16px;
       text-align: center;
@@ -166,15 +167,15 @@
     }
     .social-wa {
       background: linear-gradient(135deg, #25D366, #128C7E);
-      border: 1.5px solid rgba(255, 255, 255, 0.72);
+      border: 1.2px solid rgba(255, 255, 255, 0.28);
       color: #FFFFFF;
-      box-shadow: 0 10px 24px rgba(37, 211, 102, 0.38);
+      box-shadow: 0 10px 24px rgba(37, 211, 102, 0.28);
     }
     .social-ig {
       background: linear-gradient(135deg, #FEDA75 0%, #FA7E1E 28%, #D62976 62%, #962FBF 84%, #4F5BD5 100%);
-      border: 1.5px solid rgba(255, 255, 255, 0.72);
+      border: 1.2px solid rgba(255, 255, 255, 0.28);
       color: #FFFFFF;
-      box-shadow: 0 10px 24px rgba(214, 41, 118, 0.38);
+      box-shadow: 0 10px 24px rgba(214, 41, 118, 0.28);
     }
   </style>
 </head>
@@ -183,7 +184,7 @@
     <img src="icon.png" alt="GlintRec App Icon" class="app-icon" />
     <h1>GlintRec</h1>
     <p class="tagline">
-      تطبيق تسجيل شاشة فيديو احترافي للأندرويد بتصميم Dark Liquid Glass وسرعة 120Hz، مع جميع ميزات Pro مفتوحة مجاناً بالكامل ودون علامة مائية.
+      تطبيق تسجيل شاشة فيديو احترافي للأندرويد بتصميم Dark Liquid Glass الزجاجي الداكن الشفاف (وضع داكن فقط) وسرعة 120Hz، مع جميع ميزات Pro مفتوحة مجاناً بالكامل ودون علامة مائية.
     </p>
 
     <div class="pills">

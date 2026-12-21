@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -93,6 +94,7 @@ import com.example.ui.components.GlassShimmerBox
 import com.example.ui.components.GlowingCircleIconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassPill
+import com.example.ui.components.LiquidGlassSegmentedBar
 import com.example.ui.components.ProBadge
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.LiquidGlassPalette
@@ -145,7 +147,9 @@ fun VideosScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
+                .widthIn(max = 920.dp)
                 .fillMaxSize()
+                .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
@@ -276,44 +280,17 @@ fun VideosScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Glass-Pill Horizontal Filter Bar: Recordings | Clips
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                VideosSubTab.entries.forEach { tab ->
-                    val selected = tab == subTab
-                    val count = if (tab == VideosSubTab.RECORDINGS) videos.count { !it.isClip } else videos.count { it.isClip }
-                    LiquidGlassPill(
-                        selected = selected,
-                        accentColor = LiquidGlassPalette.AccentSky,
-                        onClick = { onSelectSubTab(tab) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .testTag("videos_subtab_${tab.name.lowercase()}")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = tab.label(lang),
-                                color = if (selected) Color.White else glass.secondaryText,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 14.sp
-                            )
-                            if (count > 0) {
-                                BidiLtrText(
-                                    text = "$count",
-                                    color = if (selected) LiquidGlassPalette.AccentTeal else glass.secondaryText,
-                                    style = TabularNumberStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            // iOS 26 Translucent Segmented Control: Recordings | Clips
+            LiquidGlassSegmentedBar(
+                items = VideosSubTab.entries,
+                selectedItem = subTab,
+                onSelect = onSelectSubTab,
+                labelProvider = { it.label(lang) },
+                badgeCountProvider = { tab ->
+                    if (tab == VideosSubTab.RECORDINGS) videos.count { !it.isClip } else videos.count { it.isClip }
+                },
+                testTagPrefix = "videos_subtab"
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 

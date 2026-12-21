@@ -51,21 +51,40 @@ jobs:
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           fi
 
-      - name: Verify Permanent Signing Keystore Secrets
+      - name: Prepare Signing Keystore (Secrets or Deterministic Fallback)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          DEBUG_KEYSTORE_SECRET: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing permanent signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD). Add them in GitHub Repository Settings -> Secrets and variables -> Actions to prevent 'App not installed' conflicts!"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASS" ] && [ -n "$SECRET_KEY_ALIAS" ] && [ -n "$SECRET_KEY_PASS" ]; then
+            echo "Using permanent release keystore from GitHub Secrets."
+            echo "$KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
+            STORE_PASS="$SECRET_STORE_PASS"
+            KEY_ALIAS="$SECRET_KEY_ALIAS"
+            KEY_PASS="$SECRET_KEY_PASS"
+          elif [ -n "$DEBUG_KEYSTORE_SECRET" ]; then
+            echo "::warning::Release secrets not set; using DEBUG_KEYSTORE_BASE64 secret for consistent signing. Add KEYSTORE_BASE64 secrets before uploading AAB to Google Play."
+            echo "$DEBUG_KEYSTORE_SECRET" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
+            STORE_PASS="android"
+            KEY_ALIAS="androiddebugkey"
+            KEY_PASS="android"
+          elif [ -f "debug.keystore.base64" ]; then
+            echo "::warning::Release secrets not set; using repository debug.keystore.base64 so builds remain consistent without GitHub Secrets. Add KEYSTORE_BASE64 secrets before uploading AAB to Google Play."
+            base64 -d "debug.keystore.base64" > "${RUNNER_TEMP}/release-keystore.jks"
+            STORE_PASS="android"
+            KEY_ALIAS="androiddebugkey"
+            KEY_PASS="android"
+          else
+            echo "::error::No keystore found (missing KEYSTORE_BASE64 secrets and debug.keystore.base64)."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
+
           chmod 600 "${RUNNER_TEMP}/release-keystore.jks"
 
-          if keytool -list -keystore "${RUNNER_TEMP}/release-keystore.jks" -storepass "$STORE_PASSWORD" -alias "upload" >/dev/null 2>&1; then
+          if keytool -list -keystore "${RUNNER_TEMP}/release-keystore.jks" -storepass "$STORE_PASS" -alias "upload" >/dev/null 2>&1; then
             cp "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/gradle-keystore.jks"
           else
             keytool -importkeystore \
@@ -73,10 +92,10 @@ jobs:
               -destkeystore "${RUNNER_TEMP}/gradle-keystore.jks" \
               -srcalias "$KEY_ALIAS" \
               -destalias "upload" \
-              -srcstorepass "$STORE_PASSWORD" \
-              -srckeypass "$KEY_PASSWORD" \
-              -deststorepass "$STORE_PASSWORD" \
-              -destkeypass "$KEY_PASSWORD" \
+              -srcstorepass "$STORE_PASS" \
+              -srckeypass "$KEY_PASS" \
+              -deststorepass "$STORE_PASS" \
+              -destkeypass "$KEY_PASS" \
               -noprompt
           fi
           chmod 600 "${RUNNER_TEMP}/gradle-keystore.jks"
@@ -116,19 +135,39 @@ jobs:
 
       - name: Build Release APK & Release AAB
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
           KEYSTORE_PATH: ${{ runner.temp }}/gradle-keystore.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASS" ] && [ -n "$SECRET_KEY_ALIAS" ] && [ -n "$SECRET_KEY_PASS" ]; then
+            export STORE_PASSWORD="$SECRET_STORE_PASS"
+            export KEY_PASSWORD="$SECRET_KEY_PASS"
+          else
+            export STORE_PASSWORD="android"
+            export KEY_PASSWORD="android"
+          fi
           ./gradlew assembleRelease bundleRelease --no-build-cache
 
       - name: Sign & Align Dual Artifacts (Screen.apk + GlintRec-release.aab)
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
           KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASS" ] && [ -n "$SECRET_KEY_ALIAS" ] && [ -n "$SECRET_KEY_PASS" ]; then
+            export STORE_PASSWORD="$SECRET_STORE_PASS"
+            export KEY_ALIAS="$SECRET_KEY_ALIAS"
+            export KEY_PASSWORD="$SECRET_KEY_PASS"
+          else
+            export STORE_PASSWORD="android"
+            export KEY_ALIAS="androiddebugkey"
+            export KEY_PASSWORD="android"
+          fi
+
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS_DIR=$(find "$SDK_DIR/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -z "$BUILD_TOOLS_DIR" ] || [ ! -x "${BUILD_TOOLS_DIR}/apksigner" ]; then
@@ -147,7 +186,7 @@ jobs:
             exit 1
           fi
 
-          # Zipalign & Sign APK with v1 + v2 signatures using permanent keystore
+          # Zipalign & Sign APK with v1 + v2 signatures
           "${BUILD_TOOLS_DIR}/zipalign" -f -p 4 "$RAW_APK" "${RUNNER_TEMP}/aligned.apk"
           "${BUILD_TOOLS_DIR}/apksigner" sign \
             --ks "$KEYSTORE_PATH" \
@@ -160,7 +199,7 @@ jobs:
             "${RUNNER_TEMP}/aligned.apk"
           "${BUILD_TOOLS_DIR}/apksigner" verify "Screen.apk"
 
-          # Strip intermediate signature and sign AAB cleanly with permanent keystore & KEY_ALIAS
+          # Strip intermediate signature and sign AAB cleanly
           cp "$RAW_AAB" "GlintRec-release.aab"
           zip -d "GlintRec-release.aab" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" >/dev/null 2>&1 || true
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \

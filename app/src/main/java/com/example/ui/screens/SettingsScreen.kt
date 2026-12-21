@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,7 +45,6 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -92,6 +93,7 @@ import com.example.ui.components.ContactDeveloperCard
 import com.example.ui.components.GlassIconBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassPill
+import com.example.ui.components.LiquidGlassSegmentedBar
 import com.example.ui.components.LiquidGlassSlider
 import com.example.ui.components.LiquidGlassSwitch
 import com.example.ui.components.ProBadge
@@ -135,7 +137,6 @@ fun SettingsScreen(
     onRequestAddQuickTile: () -> Unit,
     onOpenBatteryOptimization: () -> Unit,
     onPickSafFolder: () -> Unit,
-    onExportSettings: () -> Unit,
     onResetDefaults: () -> Unit,
     // Mutations
     onSetLanguage: (AppLanguage) -> Unit,
@@ -180,7 +181,9 @@ fun SettingsScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
+                .widthIn(max = 760.dp)
                 .fillMaxSize()
+                .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
@@ -225,31 +228,14 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Glass-Pill Horizontal Subtab Bar: Recordings | Instant Replay
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SettingsSubTab.entries.forEach { tab ->
-                    val selected = tab == subTab
-                    LiquidGlassPill(
-                        selected = selected,
-                        accentColor = LiquidGlassPalette.AccentSky,
-                        onClick = { onSelectSubTab(tab) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .testTag("settings_subtab_${tab.name.lowercase()}")
-                    ) {
-                        Text(
-                            text = tab.label(lang),
-                            color = if (selected) Color.White else glass.secondaryText,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 14.sp
-                        )
-                    }
-                }
-            }
+            // iOS 26 Translucent Segmented Control: Recordings | Instant Replay
+            LiquidGlassSegmentedBar(
+                items = SettingsSubTab.entries,
+                selectedItem = subTab,
+                onSelect = onSelectSubTab,
+                labelProvider = { it.label(lang) },
+                testTagPrefix = "settings_subtab"
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -356,6 +342,7 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
+                                        modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
@@ -364,9 +351,12 @@ fun SettingsScreen(
                                             text = strings.glassOpacityTitle,
                                             color = glass.primaryText,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
+                                            fontSize = 14.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     LiquidGlassPill(
                                         selected = true,
                                         accentColor = LiquidGlassPalette.AccentTeal,
@@ -391,9 +381,9 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     val presets = listOf(
-                                        Triple(strings.glassModeClear, 0.08f, settings.glassOpacity < 0.20f),
-                                        Triple(strings.glassModeLiquid, 0.26f, settings.glassOpacity in 0.20f..0.55f),
-                                        Triple(strings.glassModeFrosted, 0.78f, settings.glassOpacity > 0.55f)
+                                        Triple(strings.glassModeClear, 0.04f, settings.glassOpacity < 0.20f),
+                                        Triple(strings.glassModeLiquid, 0.28f, settings.glassOpacity in 0.20f..0.55f),
+                                        Triple(strings.glassModeFrosted, 0.82f, settings.glassOpacity > 0.55f)
                                     )
                                     presets.forEach { (label, targetValue, isSelected) ->
                                         LiquidGlassPill(
@@ -689,14 +679,6 @@ fun SettingsScreen(
                                 subtitle = if (settings.bypassFileCache) strings.bypassCacheOn else strings.bypassCacheOff,
                                 checked = settings.bypassFileCache,
                                 onCheckedChange = onSetBypassFileCache
-                            )
-                            SettingsDivider()
-                            SettingsClickableRow(
-                                icon = Icons.Rounded.Share,
-                                iconTint = LiquidGlassPalette.AccentSky,
-                                title = strings.exportSettingsTitle,
-                                subtitle = strings.exportSettingsSubtitle,
-                                onClick = onExportSettings
                             )
                             SettingsDivider()
                             SettingsClickableRow(

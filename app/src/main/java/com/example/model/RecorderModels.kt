@@ -268,7 +268,7 @@ enum class ReplayLengthOption(
 data class RecorderSettings(
     // Language & Appearance
     val language: AppLanguage = AppLanguage.ARABIC,
-    val glassOpacity: Float = 0.26f,
+    val glassOpacity: Float = 0.20f,
     val glassBlurBoost: Boolean = true,
     val highRefreshRateUi: Boolean = true,
 

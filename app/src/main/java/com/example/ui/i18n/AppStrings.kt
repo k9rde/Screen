@@ -152,8 +152,6 @@ data class AppStrings(
     val bypassCacheTitle: String,
     val bypassCacheOn: String,
     val bypassCacheOff: String,
-    val exportSettingsTitle: String,
-    val exportSettingsSubtitle: String,
     val resetDefaultsTitle: String,
     val resetDefaultsSubtitle: String,
 
@@ -269,12 +267,12 @@ val ArabicStrings = AppStrings(
 
     sectionAppearance = "المظهر والأداء الفائق",
     languageTitle = "اللغة (Language)",
-    glassOpacityTitle = "شفافية الزجاج (iOS Liquid Glass)",
-    glassModeClear = "صافي",
-    glassModeLiquid = "سائل آيفون",
-    glassModeFrosted = "مُعتّم",
-    ambientGlowTitle = "الإضاءة المحيطية المتوهجة",
-    ambientGlowSubtitle = "إظهار هالات السماوي والتركواز خلف البطاقات الزجاجية",
+    glassOpacityTitle = "شفافية الزجاج (Dark Liquid Glass)",
+    glassModeClear = "زجاج شفاف",
+    glassModeLiquid = "سائل متوهج",
+    glassModeFrosted = "ضبابي ناعم",
+    ambientGlowTitle = "الإضاءة المحيطية المتدرجة",
+    ambientGlowSubtitle = "تدرجات كحلي وفيروزي متوهجة بنعومة خلف البطاقات الزجاجية",
     highRefreshRateTitle = "معدل التحديث العالي (120Hz+)",
     highRefreshRateSubtitle = { hz -> "تشغيل الواجهة والحركة بأقصى تردد للشاشة (${hz}Hz)" },
 
@@ -349,8 +347,6 @@ val ArabicStrings = AppStrings(
     bypassCacheTitle = "تجاوز ذاكرة التخزين المؤقت (تجريبي)",
     bypassCacheOn = "مفعّل: كتابة مباشرة بدون وسيط",
     bypassCacheOff = "معطّل: تكتب الملفات عبر ذاكرة النظام المؤقتة",
-    exportSettingsTitle = "نسخ احتياطي للإعدادات (JSON)",
-    exportSettingsSubtitle = "تصدير ومشاركة نسخة من إعداداتك الحالية",
     resetDefaultsTitle = "استعادة الإعدادات الافتراضية",
     resetDefaultsSubtitle = "إعادة جميع الخيارات للوضع الأصلي",
 
@@ -466,12 +462,12 @@ val EnglishStrings = AppStrings(
 
     sectionAppearance = "Appearance & High Refresh",
     languageTitle = "Language",
-    glassOpacityTitle = "iOS Liquid Glass Opacity",
-    glassModeClear = "Crystal",
-    glassModeLiquid = "iOS Liquid",
-    glassModeFrosted = "Frosted",
+    glassOpacityTitle = "Dark Liquid Glass Opacity",
+    glassModeClear = "Clear Glass",
+    glassModeLiquid = "Liquid Glow",
+    glassModeFrosted = "Soft Frosted",
     ambientGlowTitle = "Ambient Aurora Glow",
-    ambientGlowSubtitle = "Render luminous cyan & teal light waves behind glass panes",
+    ambientGlowSubtitle = "Smooth navy-to-turquoise diffused light behind frosted glass",
     highRefreshRateTitle = "Ultra-Smooth High Refresh (120Hz+)",
     highRefreshRateSubtitle = { hz -> "Lock UI animations and scrolling to max display rate (${hz}Hz)" },
 
@@ -546,8 +542,6 @@ val EnglishStrings = AppStrings(
     bypassCacheTitle = "Bypass File Cache (Beta)",
     bypassCacheOn = "Enabled: writes directly without temp buffer",
     bypassCacheOff = "Disabled: writes safely through system buffer",
-    exportSettingsTitle = "Export Settings Backup (JSON)",
-    exportSettingsSubtitle = "Share or back up your current configuration",
     resetDefaultsTitle = "Reset to Defaults",
     resetDefaultsSubtitle = "Restore all preferences to factory defaults",
 
