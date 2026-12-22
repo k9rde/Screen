@@ -386,22 +386,30 @@ fun SettingsScreen(
                                         Triple(strings.glassModeFrosted, 0.82f, settings.glassOpacity > 0.55f)
                                     )
                                     presets.forEach { (label, targetValue, isSelected) ->
-                                        LiquidGlassPill(
-                                            selected = isSelected,
-                                            accentColor = LiquidGlassPalette.AccentSky,
-                                            onClick = { onSetGlassOpacity(targetValue) },
+                                        Box(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(34.dp)
+                                                .height(48.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .clickable { onSetGlassOpacity(targetValue) },
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                text = label,
-                                                color = if (isSelected) Color.White else glass.secondaryText,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            LiquidGlassPill(
+                                                selected = isSelected,
+                                                accentColor = LiquidGlassPalette.AccentSky,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(34.dp)
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    color = if (isSelected) Color.White else glass.secondaryText,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }

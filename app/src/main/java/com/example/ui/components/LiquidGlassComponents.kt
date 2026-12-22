@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -116,115 +117,81 @@ fun AmbientAuroraBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val glass = LocalLiquidGlass.current
-    val infiniteTransition = rememberInfiniteTransition(label = "aurora")
-    val drift by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "aurora_drift"
-    )
-
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(
-            LiquidGlassPalette.DarkCanvasTop,
-            LiquidGlassPalette.DarkCanvasMid,
-            LiquidGlassPalette.DarkCanvasBottom
-        )
-    )
+    val boost = if (glass.glassBlurBoost) 1f else 0.55f
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bgBrush)
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val boost = if (glass.glassBlurBoost) 1f else 0.55f
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
 
-            // 1. Top-Left Luminous Ocean-Azure Bloom
-            drawCircle(
-                brush = Brush.radialGradient(
+                val bgBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        LiquidGlassPalette.DarkCanvasTop,
+                        LiquidGlassPalette.DarkCanvasMid,
+                        LiquidGlassPalette.DarkCanvasBottom
+                    )
+                )
+
+                // Pre-compute luminous radial aurora brushes once per resize (zero per-frame allocations!)
+                val orb1Center = Offset(w * 0.16f, h * 0.12f)
+                val orb1Radius = w * 0.85f
+                val orb1Brush = Brush.radialGradient(
                     colors = listOf(
                         LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.52f * boost),
                         LiquidGlassPalette.OrbSky.copy(alpha = 0.18f * boost),
                         Color.Transparent
                     ),
-                    center = Offset(w * (0.14f + drift * 0.20f), h * 0.12f),
-                    radius = w * 0.85f
-                ),
-                center = Offset(w * (0.14f + drift * 0.20f), h * 0.12f),
-                radius = w * 0.85f
-            )
+                    center = orb1Center,
+                    radius = orb1Radius
+                )
 
-            // 2. Mid-Right Vivid Turquoise-Teal Aurora Sphere
-            drawCircle(
-                brush = Brush.radialGradient(
+                val orb2Center = Offset(w * 0.86f, h * 0.34f)
+                val orb2Radius = w * 0.78f
+                val orb2Brush = Brush.radialGradient(
                     colors = listOf(
                         LiquidGlassPalette.OrbTeal.copy(alpha = 0.44f * boost),
                         LiquidGlassPalette.OrbDeepCyan.copy(alpha = 0.16f * boost),
                         Color.Transparent
                     ),
-                    center = Offset(w * (0.88f - drift * 0.18f), h * 0.34f),
-                    radius = w * 0.78f
-                ),
-                center = Offset(w * (0.88f - drift * 0.18f), h * 0.34f),
-                radius = w * 0.78f
-            )
+                    center = orb2Center,
+                    radius = orb2Radius
+                )
 
-            // 3. Mid-Left Royal Indigo-Violet Depth Orb
-            drawCircle(
-                brush = Brush.radialGradient(
+                val orb3Center = Offset(w * 0.20f, h * 0.62f)
+                val orb3Radius = w * 0.76f
+                val orb3Brush = Brush.radialGradient(
                     colors = listOf(
                         LiquidGlassPalette.OrbIndigo.copy(alpha = 0.40f * boost),
                         LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.14f * boost),
                         Color.Transparent
                     ),
-                    center = Offset(w * (0.20f + drift * 0.16f), h * 0.62f),
-                    radius = w * 0.76f
-                ),
-                center = Offset(w * (0.20f + drift * 0.16f), h * 0.62f),
-                radius = w * 0.76f
-            )
+                    center = orb3Center,
+                    radius = orb3Radius
+                )
 
-            // 4. Lower-Right Cyan-Aqua Horizon Glow behind bottom capsule dock
-            drawCircle(
-                brush = Brush.radialGradient(
+                val orb4Center = Offset(w * 0.72f, h * 0.88f)
+                val orb4Radius = w * 0.72f
+                val orb4Brush = Brush.radialGradient(
                     colors = listOf(
                         LiquidGlassPalette.OrbSky.copy(alpha = 0.42f * boost),
                         LiquidGlassPalette.OrbTeal.copy(alpha = 0.18f * boost),
                         Color.Transparent
                     ),
-                    center = Offset(w * (0.72f - drift * 0.14f), h * 0.88f),
-                    radius = w * 0.72f
-                ),
-                center = Offset(w * (0.72f - drift * 0.14f), h * 0.88f),
-                radius = w * 0.72f
-            )
+                    center = orb4Center,
+                    radius = orb4Radius
+                )
 
-            // 5. Crisp Flowing Liquid Light Ribbons — makes glass transparency unmistakably visible!
-            val shiftY = drift * h * 0.045f
-            val wave1 = Path().apply {
-                moveTo(-w * 0.1f, h * 0.24f + shiftY)
-                cubicTo(
-                    w * 0.25f, h * 0.08f - shiftY,
-                    w * 0.65f, h * 0.40f + shiftY,
-                    w * 1.1f, h * 0.22f - shiftY
-                )
-                lineTo(w * 1.1f, h * 0.36f - shiftY)
-                cubicTo(
-                    w * 0.65f, h * 0.54f + shiftY,
-                    w * 0.25f, h * 0.20f - shiftY,
-                    -w * 0.1f, h * 0.38f + shiftY
-                )
-                close()
-            }
-            drawPath(
-                path = wave1,
-                brush = Brush.linearGradient(
+                // Pre-compute curved flowing liquid light ribbons once per resize
+                val wave1 = Path().apply {
+                    moveTo(-w * 0.1f, h * 0.24f)
+                    cubicTo(w * 0.25f, h * 0.08f, w * 0.65f, h * 0.40f, w * 1.1f, h * 0.22f)
+                    lineTo(w * 1.1f, h * 0.36f)
+                    cubicTo(w * 0.65f, h * 0.54f, w * 0.25f, h * 0.20f, -w * 0.1f, h * 0.38f)
+                    close()
+                }
+                val wave1Brush = Brush.linearGradient(
                     colors = listOf(
                         LiquidGlassPalette.OrbSky.copy(alpha = 0.22f * boost),
                         LiquidGlassPalette.OrbTeal.copy(alpha = 0.28f * boost),
@@ -233,46 +200,27 @@ fun AmbientAuroraBackground(
                     start = Offset(0f, h * 0.14f),
                     end = Offset(w, h * 0.44f)
                 )
-            )
-            val crest1 = Path().apply {
-                moveTo(-w * 0.1f, h * 0.24f + shiftY)
-                cubicTo(
-                    w * 0.25f, h * 0.08f - shiftY,
-                    w * 0.65f, h * 0.40f + shiftY,
-                    w * 1.1f, h * 0.22f - shiftY
-                )
-            }
-            drawPath(
-                path = crest1,
-                brush = Brush.linearGradient(
+                val crest1 = Path().apply {
+                    moveTo(-w * 0.1f, h * 0.24f)
+                    cubicTo(w * 0.25f, h * 0.08f, w * 0.65f, h * 0.40f, w * 1.1f, h * 0.22f)
+                }
+                val crest1Brush = Brush.linearGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color(0xFF7DD3FC).copy(alpha = 0.45f * boost),
+                        Color(0xFF7DD3FC).copy(alpha = 0.46f * boost),
                         LiquidGlassPalette.OrbTeal.copy(alpha = 0.42f * boost),
                         Color.Transparent
                     )
-                ),
-                style = Stroke(width = 2.6f * density, cap = StrokeCap.Round)
-            )
+                )
 
-            val wave2 = Path().apply {
-                moveTo(-w * 0.1f, h * 0.68f - shiftY)
-                cubicTo(
-                    w * 0.32f, h * 0.84f + shiftY,
-                    w * 0.68f, h * 0.48f - shiftY,
-                    w * 1.1f, h * 0.72f + shiftY
-                )
-                lineTo(w * 1.1f, h * 0.86f + shiftY)
-                cubicTo(
-                    w * 0.68f, h * 0.62f - shiftY,
-                    w * 0.32f, h * 0.96f + shiftY,
-                    -w * 0.1f, h * 0.80f - shiftY
-                )
-                close()
-            }
-            drawPath(
-                path = wave2,
-                brush = Brush.linearGradient(
+                val wave2 = Path().apply {
+                    moveTo(-w * 0.1f, h * 0.68f)
+                    cubicTo(w * 0.32f, h * 0.84f, w * 0.68f, h * 0.48f, w * 1.1f, h * 0.72f)
+                    lineTo(w * 1.1f, h * 0.86f)
+                    cubicTo(w * 0.68f, h * 0.62f, w * 0.32f, h * 0.96f, -w * 0.1f, h * 0.80f)
+                    close()
+                }
+                val wave2Brush = Brush.linearGradient(
                     colors = listOf(
                         LiquidGlassPalette.OrbIndigo.copy(alpha = 0.24f * boost),
                         LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.22f * boost),
@@ -281,28 +229,35 @@ fun AmbientAuroraBackground(
                     start = Offset(0f, h * 0.52f),
                     end = Offset(w, h * 0.88f)
                 )
-            )
-            val crest2 = Path().apply {
-                moveTo(-w * 0.1f, h * 0.68f - shiftY)
-                cubicTo(
-                    w * 0.32f, h * 0.84f + shiftY,
-                    w * 0.68f, h * 0.48f - shiftY,
-                    w * 1.1f, h * 0.72f + shiftY
-                )
-            }
-            drawPath(
-                path = crest2,
-                brush = Brush.linearGradient(
+                val crest2 = Path().apply {
+                    moveTo(-w * 0.1f, h * 0.68f)
+                    cubicTo(w * 0.32f, h * 0.84f, w * 0.68f, h * 0.48f, w * 1.1f, h * 0.72f)
+                }
+                val crest2Brush = Brush.linearGradient(
                     colors = listOf(
                         Color.Transparent,
                         LiquidGlassPalette.OrbIndigo.copy(alpha = 0.44f * boost),
                         LiquidGlassPalette.OrbSky.copy(alpha = 0.40f * boost),
                         Color.Transparent
                     )
-                ),
-                style = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
-            )
-        }
+                )
+
+                val stroke1 = Stroke(width = 2.6f * density, cap = StrokeCap.Round)
+                val stroke2 = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
+
+                onDrawBehind {
+                    drawRect(brush = bgBrush)
+                    drawCircle(brush = orb1Brush, center = orb1Center, radius = orb1Radius)
+                    drawCircle(brush = orb2Brush, center = orb2Center, radius = orb2Radius)
+                    drawCircle(brush = orb3Brush, center = orb3Center, radius = orb3Radius)
+                    drawCircle(brush = orb4Brush, center = orb4Center, radius = orb4Radius)
+                    drawPath(path = wave1, brush = wave1Brush)
+                    drawPath(path = crest1, brush = crest1Brush, style = stroke1)
+                    drawPath(path = wave2, brush = wave2Brush)
+                    drawPath(path = crest2, brush = crest2Brush, style = stroke2)
+                }
+            }
+    ) {
         content()
     }
 }

@@ -283,7 +283,7 @@ fun InAppUpdateModalOverlay(
                                 OutlinedButton(
                                     onClick = onDismiss,
                                     shape = RoundedCornerShape(18.dp),
-                                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
                                     Text(strings.cancel, color = glass.primaryText)
                                 }
@@ -328,7 +328,7 @@ fun InAppUpdateModalOverlay(
                                 OutlinedButton(
                                     onClick = onDismiss,
                                     shape = RoundedCornerShape(18.dp),
-                                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
                                 ) {
                                     Text(strings.cancel, color = glass.primaryText)
                                 }
@@ -518,7 +518,7 @@ private fun UpdateDetailsContent(
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(48.dp)
                 .testTag("update_secondary_action_button")
         ) {
             Text(secondaryLabel, color = glass.primaryText, fontWeight = FontWeight.SemiBold)

@@ -131,12 +131,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshVideos(showShimmer = true)
     }
 
+    private var lastStorageKey: String? = null
+
     private fun observeSettingsSync() {
         viewModelScope.launch {
             settings.collectLatest { current ->
                 feedback.soundEnabled = current.soundFxEnabled
                 feedback.hapticsEnabled = current.hapticsEnabled
-                refreshStorageStats(current)
+                val storageKey = "${current.storagePreset.name}|${current.safTreeUri}|${current.resolution.name}|${current.frameRate.name}|${current.bitrate.name}|${current.replayQuality.name}|${current.replayLength.name}"
+                if (storageKey != lastStorageKey) {
+                    lastStorageKey = storageKey
+                    refreshStorageStats(current)
+                }
                 if (!autoCheckedOnLaunch) {
                     autoCheckedOnLaunch = true
                     if (current.autoCheckUpdates && _isOnline.value) {

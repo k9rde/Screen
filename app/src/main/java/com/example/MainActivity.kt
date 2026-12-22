@@ -25,6 +25,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -433,7 +434,8 @@ class MainActivity : ComponentActivity() {
                             hostState = snackbarHostState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 92.dp, start = 16.dp, end = 16.dp)
+                                .navigationBarsPadding()
+                                .padding(bottom = 96.dp, start = 16.dp, end = 16.dp)
                         ) { data ->
                             Snackbar(
                                 shape = RoundedCornerShape(16.dp),
