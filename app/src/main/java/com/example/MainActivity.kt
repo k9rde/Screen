@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ import com.example.ui.components.InAppCursorHost
 import com.example.ui.components.InAppUpdateModalOverlay
 import com.example.ui.components.InAppVideoPlayerSheet
 import com.example.ui.components.OrbitalLiquidCountdownOverlay
+import com.example.ui.components.PermissionsOnboardingSheet
 import com.example.ui.components.PostRecordSummarySheet
 import com.example.ui.components.PrivacyPolicySheet
 import com.example.ui.components.ProUnlockedComparisonSheet
@@ -77,6 +79,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.VideosScreen
 import com.example.ui.theme.ScreenTheme
 import com.example.viewmodel.MainViewModel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -111,7 +114,6 @@ class MainActivity : ComponentActivity() {
             val celebrationMsg by viewModel.celebrationMessage.collectAsStateWithLifecycle()
             val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
-            val liveAudioLevel by viewModel.liveAudioLevel.collectAsStateWithLifecycle()
             val activeBookmarks by viewModel.activeBookmarks.collectAsStateWithLifecycle()
             val videoBookmarks by viewModel.videoBookmarks.collectAsStateWithLifecycle()
             val postRecordVideo by viewModel.postRecordVideo.collectAsStateWithLifecycle()
@@ -128,6 +130,48 @@ class MainActivity : ComponentActivity() {
             var showOverlayRationaleDialog by remember { mutableStateOf(false) }
             var pendingOverlayFeature by remember { mutableStateOf<String?>(null) }
             var pendingIsReplayMode by remember { mutableStateOf(false) }
+
+            val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
+            var hasMicPermission by remember {
+                mutableStateOf(
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                )
+            }
+            var hasNotifPermission by remember {
+                mutableStateOf(
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                )
+            }
+            var showPermissionsOnboarding by remember { mutableStateOf(false) }
+            var grantAllInProgress by remember { mutableStateOf(false) }
+            var checkedOnboardingAutoShow by remember { mutableStateOf(false) }
+
+            val refreshRuntimePermissions = {
+                hasMicPermission = ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                hasNotifPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+            }
+
+            // Auto-show All-Permissions Onboarding once on first launch after DataStore finishes loading
+            LaunchedEffect(settingsLoaded) {
+                if (settingsLoaded && !checkedOnboardingAutoShow) {
+                    checkedOnboardingAutoShow = true
+                    refreshRuntimePermissions()
+                    viewModel.refreshPermissionsAndHardwareState()
+                    if (!settings.permissionsOnboardingShown &&
+                        !(hasMicPermission && hasNotifPermission && Settings.canDrawOverlays(this@MainActivity) && viewModel.isBatteryOptimizedIgnored.value)
+                    ) {
+                        showPermissionsOnboarding = true
+                    }
+                }
+            }
 
             val snackbarHostState = remember { SnackbarHostState() }
             val coroutineScope = rememberCoroutineScope()
@@ -151,6 +195,7 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
+                        refreshRuntimePermissions()
                         viewModel.refreshPermissionsAndHardwareState()
                         viewModel.recheckInstallPermissionIfNeeded()
                         viewModel.refreshVideos(showShimmer = false)
@@ -207,6 +252,14 @@ class MainActivity : ComponentActivity() {
                         "ink" -> viewModel.setFadeInkEnabled(true)
                     }
                     pendingOverlayFeature = null
+                    if (grantAllInProgress && showPermissionsOnboarding && !viewModel.isBatteryOptimizedIgnored.value) {
+                        grantAllInProgress = false
+                        runCatching { startActivity(viewModel.buildBatteryOptimizationIntent()) }
+                    } else {
+                        grantAllInProgress = false
+                    }
+                } else {
+                    grantAllInProgress = false
                 }
             }
 
@@ -274,10 +327,70 @@ class MainActivity : ComponentActivity() {
                 projectionLauncher.launch(captureIntent)
             }
 
+            // Multi-Permission Launcher for First-Launch Onboarding
+            val onboardingMultiPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions()
+            ) {
+                refreshRuntimePermissions()
+                viewModel.refreshPermissionsAndHardwareState()
+                if (grantAllInProgress) {
+                    when {
+                        !Settings.canDrawOverlays(this) -> {
+                            runCatching {
+                                val overlayIntent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:$packageName")
+                                )
+                                overlayPermissionLauncher.launch(overlayIntent)
+                            }.onFailure { grantAllInProgress = false }
+                        }
+                        !viewModel.isBatteryOptimizedIgnored.value -> {
+                            grantAllInProgress = false
+                            runCatching { startActivity(viewModel.buildBatteryOptimizationIntent()) }
+                        }
+                        else -> grantAllInProgress = false
+                    }
+                }
+            }
+
+            fun requestMissingRuntimePermissions() {
+                val needed = buildList {
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        add(Manifest.permission.RECORD_AUDIO)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                if (needed.isNotEmpty()) {
+                    onboardingMultiPermissionLauncher.launch(needed.toTypedArray())
+                } else if (grantAllInProgress) {
+                    when {
+                        !Settings.canDrawOverlays(this@MainActivity) -> {
+                            runCatching {
+                                val overlayIntent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:$packageName")
+                                )
+                                overlayPermissionLauncher.launch(overlayIntent)
+                            }.onFailure { grantAllInProgress = false }
+                        }
+                        !viewModel.isBatteryOptimizedIgnored.value -> {
+                            grantAllInProgress = false
+                            runCatching { startActivity(viewModel.buildBatteryOptimizationIntent()) }
+                        }
+                        else -> grantAllInProgress = false
+                    }
+                }
+            }
+
             // Just-In-Time Runtime Permissions Launcher
             val notifPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) {
+                refreshRuntimePermissions()
                 launchMediaProjectionPrompt(pendingIsReplayMode)
             }
 
@@ -453,8 +566,8 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // Floating Dark Liquid Glass Bottom Navigation Bar with Orbital Center Record CTA
-                        GlassBottomNavigationBar(
+                        // Floating Dark Liquid Glass Bottom Navigation Bar (audioLevel isolated so MainActivity never recomposes 18x/s)
+                        LiveAudioBottomBarWrapper(
                             selectedTab = selectedMainTab,
                             recordingStatus = status,
                             onSelectTab = viewModel::selectMainTab,
@@ -466,7 +579,7 @@ class MainActivity : ComponentActivity() {
                                     else -> Unit
                                 }
                             },
-                            audioLevel = liveAudioLevel,
+                            audioLevelFlow = viewModel.liveAudioLevel,
                             audioRingEnabled = settings.liveAudioRingEnabled,
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )
@@ -598,6 +711,43 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
+
+                        // First-Launch All-Permissions Setup Dialog
+                        if (showPermissionsOnboarding) {
+                            PermissionsOnboardingSheet(
+                                hasMicPermission = hasMicPermission,
+                                hasNotifPermission = hasNotifPermission,
+                                hasOverlayPermission = hasOverlayPermission,
+                                isBatteryIgnored = isBatteryIgnored,
+                                onRequestMicAndNotif = {
+                                    grantAllInProgress = false
+                                    requestMissingRuntimePermissions()
+                                },
+                                onRequestOverlay = {
+                                    grantAllInProgress = false
+                                    runCatching {
+                                        val overlayIntent = Intent(
+                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:$packageName")
+                                        )
+                                        overlayPermissionLauncher.launch(overlayIntent)
+                                    }
+                                },
+                                onRequestBattery = {
+                                    grantAllInProgress = false
+                                    runCatching { startActivity(viewModel.buildBatteryOptimizationIntent()) }
+                                },
+                                onGrantAll = {
+                                    grantAllInProgress = true
+                                    requestMissingRuntimePermissions()
+                                },
+                                onDismiss = {
+                                    grantAllInProgress = false
+                                    showPermissionsOnboarding = false
+                                    viewModel.setPermissionsOnboardingShown(true)
+                                }
+                            )
+                        }
 
                         // Overlay Permission Rationale for Floating Cursor / Liquid Pill / Fade-Out Ink
                         if (showOverlayRationaleDialog) {
@@ -732,4 +882,26 @@ class MainActivity : ComponentActivity() {
             viewModel.showToast(msg)
         }
     }
+}
+
+@Composable
+private fun LiveAudioBottomBarWrapper(
+    selectedTab: MainTab,
+    recordingStatus: RecordingStatus,
+    onSelectTab: (MainTab) -> Unit,
+    onCenterRecordClick: () -> Unit,
+    audioLevelFlow: StateFlow<Float>,
+    audioRingEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val audioLevel by audioLevelFlow.collectAsStateWithLifecycle()
+    GlassBottomNavigationBar(
+        selectedTab = selectedTab,
+        recordingStatus = recordingStatus,
+        onSelectTab = onSelectTab,
+        onCenterRecordClick = onCenterRecordClick,
+        audioLevel = audioLevel,
+        audioRingEnabled = audioRingEnabled,
+        modifier = modifier
+    )
 }

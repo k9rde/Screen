@@ -6,7 +6,7 @@ on:
       - main
       - master
     paths-ignore:
-      - 'docs/**'
+      - 'docs/version.json'
       - 'README.md'
   workflow_dispatch:
 

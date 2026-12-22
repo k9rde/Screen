@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.graphics.Bitmap
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -147,8 +147,12 @@ fun VideosScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val columns = if (maxWidth >= 640.dp) 2 else 1
+
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .widthIn(max = 920.dp)
                 .fillMaxSize()
@@ -156,174 +160,194 @@ fun VideosScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Top Header Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 140.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = strings.appName,
-                        color = glass.primaryText,
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    LiquidGlassPill(
-                        selected = true,
-                        accentColor = LiquidGlassPalette.AccentSky,
-                        onClick = onOpenProSheet,
-                        modifier = Modifier
-                            .height(32.dp)
-                            .testTag("open_pro_sheet_button")
+                // Top Header Row
+                item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Diamond,
-                                contentDescription = strings.proFreePill,
-                                tint = LiquidGlassPalette.AccentTeal,
-                                modifier = Modifier.size(15.dp)
-                            )
                             Text(
-                                text = strings.proFreePill,
+                                text = strings.appName,
                                 color = glass.primaryText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 27.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
+                            LiquidGlassPill(
+                                selected = true,
+                                accentColor = glass.accentPrimary,
+                                onClick = onOpenProSheet,
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .testTag("open_pro_sheet_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Diamond,
+                                        contentDescription = strings.proFreePill,
+                                        tint = glass.accentSecondary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = strings.proFreePill,
+                                        color = glass.primaryText,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (settings.highRefreshRateUi) {
-                        LiquidGlassPill(
-                            selected = true,
-                            accentColor = LiquidGlassPalette.AccentTeal,
-                            modifier = Modifier.height(30.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Speed,
-                                    contentDescription = null,
-                                    tint = LiquidGlassPalette.AccentTeal,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                BidiLtrText(
-                                    text = "${detectedMaxRefreshRateHz}Hz",
-                                    color = LiquidGlassPalette.AccentTeal,
-                                    style = TabularNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                )
+                            if (settings.highRefreshRateUi) {
+                                LiquidGlassPill(
+                                    selected = true,
+                                    accentColor = glass.accentSecondary,
+                                    modifier = Modifier.height(30.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Speed,
+                                            contentDescription = null,
+                                            tint = glass.accentSecondary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        BidiLtrText(
+                                            text = "${detectedMaxRefreshRateHz}Hz",
+                                            color = glass.accentSecondary,
+                                            style = TabularNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        )
+                                    }
+                                }
                             }
-                        }
-                    }
 
-                    if (!isOnline) {
-                        LiquidGlassPill(modifier = Modifier.height(30.dp)) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WifiOff,
-                                    contentDescription = strings.offlineBadge,
-                                    tint = glass.secondaryText,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = strings.offlineBadge,
-                                    color = glass.secondaryText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+                            if (!isOnline) {
+                                LiquidGlassPill(modifier = Modifier.height(30.dp)) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.WifiOff,
+                                            contentDescription = strings.offlineBadge,
+                                            tint = glass.secondaryText,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = strings.offlineBadge,
+                                            color = glass.secondaryText,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Iconic Dark Liquid Glass 2.0 Capture & Storage Dashboard
-            StorageOverviewCard(
-                settings = settings,
-                storageStats = storageStats
-            )
-
-            // Live Recording / Countdown / Instant Replay Active HUD
-            AnimatedVisibility(visible = status !is RecordingStatus.Idle) {
-                Column {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    ActiveSessionHud(
-                        status = status,
-                        liveBookmarksEnabled = settings.liveBookmarksEnabled,
-                        bookmarkCount = activeBookmarkCount,
-                        onAddBookmark = onAddBookmark,
-                        onPauseResume = onPauseResumeRecord,
-                        onStopRecord = onStopRecord,
-                        onSaveClip = onSaveInstantClip,
-                        onStopReplay = onStopInstantReplay,
-                        onClearError = onClearError
+                // Storage Overview Dashboard Card
+                item(key = "storage_overview", span = { GridItemSpan(maxLineSpan) }) {
+                    StorageOverviewCard(
+                        settings = settings,
+                        storageStats = storageStats
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+                // Live Recording / Countdown / Replay / Error HUD
+                if (status !is RecordingStatus.Idle) {
+                    item(key = "active_hud", span = { GridItemSpan(maxLineSpan) }) {
+                        ActiveSessionHud(
+                            status = status,
+                            liveBookmarksEnabled = settings.liveBookmarksEnabled,
+                            bookmarkCount = activeBookmarkCount,
+                            onAddBookmark = onAddBookmark,
+                            onPauseResume = onPauseResumeRecord,
+                            onStopRecord = onStopRecord,
+                            onSaveClip = onSaveInstantClip,
+                            onStopReplay = onStopInstantReplay,
+                            onClearError = onClearError
+                        )
+                    }
+                }
 
-            // iOS 26 Translucent Segmented Control: Recordings | Clips
-            LiquidGlassSegmentedBar(
-                items = VideosSubTab.entries,
-                selectedItem = subTab,
-                onSelect = onSelectSubTab,
-                labelProvider = { it.label(lang) },
-                badgeCountProvider = { tab ->
-                    if (tab == VideosSubTab.RECORDINGS) videos.count { !it.isClip } else videos.count { it.isClip }
-                },
-                testTagPrefix = "videos_subtab"
-            )
+                // Quick Instant Replay CTA Row (scrollable so it never overlaps empty state or HUD)
+                item(key = "quick_replay_bar", span = { GridItemSpan(maxLineSpan) }) {
+                    val isReplayActive = status is RecordingStatus.ReplayActive
+                    val isIdle = status is RecordingStatus.Idle
+                    CyanTealCtaButton(
+                        onClick = {
+                            if (isReplayActive) onSaveInstantClip() else onStartInstantReplay()
+                        },
+                        enabled = isIdle || isReplayActive,
+                        cornerRadius = 20.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("fab_instant_replay_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isReplayActive) Icons.Rounded.SaveAlt else Icons.Rounded.MovieCreation,
+                            contentDescription = null,
+                            tint = LiquidGlassPalette.DarkOnCta,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isReplayActive) strings.saveInstantClip else strings.instantReplay,
+                            color = LiquidGlassPalette.DarkOnCta,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
 
-            Spacer(modifier = Modifier.height(10.dp))
+                // Segmented Control: Recordings | Clips
+                item(key = "segmented_bar", span = { GridItemSpan(maxLineSpan) }) {
+                    LiquidGlassSegmentedBar(
+                        items = VideosSubTab.entries,
+                        selectedItem = subTab,
+                        onSelect = onSelectSubTab,
+                        labelProvider = { it.label(lang) },
+                        badgeCountProvider = { tab ->
+                            if (tab == VideosSubTab.RECORDINGS) videos.count { !it.isClip } else videos.count { it.isClip }
+                        },
+                        testTagPrefix = "videos_subtab"
+                    )
+                }
 
-            // Videos List / Grid with Pull-to-Refresh
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
                 when {
                     isLoading -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            repeat(3) {
-                                GlassShimmerBox(modifier = Modifier.fillMaxWidth().height(112.dp))
-                            }
+                        items(count = 3, key = { "shimmer_$it" }, span = { GridItemSpan(maxLineSpan) }) {
+                            GlassShimmerBox(modifier = Modifier.fillMaxWidth().height(112.dp))
                         }
                     }
 
                     filteredVideos.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(bottom = 136.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
                             val isClipsTab = subTab == VideosSubTab.CLIPS
                             GlassEmptyStateCard(
                                 icon = if (isClipsTab) Icons.Rounded.MovieCreation else Icons.Rounded.VideoLibrary,
@@ -334,73 +358,32 @@ fun VideosScreen(
                                     strings.emptyRecordingsSubtitle(settings.resolution.short(lang), settings.frameRate.fps)
                                 },
                                 ctaLabel = if (isClipsTab) strings.startReplayCta else strings.startRecordCta,
-                                onCtaClick = if (isClipsTab) onStartInstantReplay else onStartRecord
+                                onCtaClick = if (isClipsTab) onStartInstantReplay else onStartRecord,
+                                modifier = Modifier.padding(top = 8.dp)
                             )
                         }
                     }
 
                     else -> {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val columns = if (maxWidth >= 640.dp) 2 else 1
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(columns),
-                                contentPadding = PaddingValues(top = 4.dp, bottom = 186.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                items(
-                                    items = filteredVideos,
-                                    key = { "${it.id}_${it.uriString}" }
-                                ) { video ->
-                                    VideoItemGlassCard(
-                                        video = video,
-                                        onLoadThumbnail = onLoadThumbnail,
-                                        onPlay = { onPlayVideo(video) },
-                                        onShare = { onShareVideo(video) },
-                                        onRename = {
-                                            renameText = video.displayName.removeSuffix(".mp4")
-                                            renamingVideo = video
-                                        },
-                                        onDelete = { pendingDeleteVideo = video }
-                                    )
-                                }
-                            }
+                        items(
+                            items = filteredVideos,
+                            key = { "${it.id}_${it.uriString}" }
+                        ) { video ->
+                            VideoItemGlassCard(
+                                video = video,
+                                onLoadThumbnail = onLoadThumbnail,
+                                onPlay = { onPlayVideo(video) },
+                                onShare = { onShareVideo(video) },
+                                onRename = {
+                                    renameText = video.displayName.removeSuffix(".mp4")
+                                    renamingVideo = video
+                                },
+                                onDelete = { pendingDeleteVideo = video }
+                            )
                         }
                     }
                 }
             }
-        }
-
-        // Instant Replay Quick Pill in Thumb-Zone above Floating Bottom Bar
-        val isReplayActive = status is RecordingStatus.ReplayActive
-        val isIdle = status is RecordingStatus.Idle
-        CyanTealCtaButton(
-            onClick = {
-                if (isReplayActive) onSaveInstantClip() else onStartInstantReplay()
-            },
-            enabled = isIdle || isReplayActive,
-            cornerRadius = 22.dp,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = 92.dp)
-                .height(48.dp)
-                .testTag("fab_instant_replay_button")
-        ) {
-            Icon(
-                imageVector = if (isReplayActive) Icons.Rounded.SaveAlt else Icons.Rounded.MovieCreation,
-                contentDescription = null,
-                tint = LiquidGlassPalette.DarkOnCta,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isReplayActive) strings.saveInstantClip else strings.instantReplay,
-                color = LiquidGlassPalette.DarkOnCta,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp
-            )
         }
     }
 
@@ -591,13 +574,15 @@ private fun ActiveSessionHud(
 ) {
     val glass = LocalLiquidGlass.current
     val strings = LocalAppStrings.current
-    val pulseTransition = rememberInfiniteTransition(label = "rec_pulse")
-    val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
-        label = "pulse"
-    )
+    val pulseAlpha = if (status is RecordingStatus.Recording && !status.isPaused) {
+        val pulseTransition = rememberInfiniteTransition(label = "rec_pulse")
+        pulseTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
+            label = "pulse"
+        ).value
+    } else 1f
 
     val accent = when (status) {
         is RecordingStatus.Recording -> LiquidGlassPalette.RecordRed

@@ -94,6 +94,7 @@ class SettingsRepository(private val context: Context) {
         val ORBITAL_COUNTDOWN = booleanPreferencesKey("orbital_countdown_enabled")
         val LIVE_AUDIO_RING = booleanPreferencesKey("live_audio_ring_enabled")
         val GYRO_SHIMMER = booleanPreferencesKey("gyro_shimmer_enabled")
+        val PERMISSIONS_ONBOARDING_SHOWN = booleanPreferencesKey("permissions_onboarding_shown")
 
         // Video Bookmarks Map (JSON)
         val VIDEO_BOOKMARKS = stringPreferencesKey("video_bookmarks_json")
@@ -156,7 +157,8 @@ class SettingsRepository(private val context: Context) {
             accentTheme = enumOrDefault(prefs[Keys.ACCENT_THEME], AuraAccentTheme.SKY_TEAL),
             orbitalCountdownEnabled = prefs[Keys.ORBITAL_COUNTDOWN] ?: true,
             liveAudioRingEnabled = prefs[Keys.LIVE_AUDIO_RING] ?: true,
-            gyroShimmerEnabled = prefs[Keys.GYRO_SHIMMER] ?: true
+            gyroShimmerEnabled = prefs[Keys.GYRO_SHIMMER] ?: false,
+            permissionsOnboardingShown = prefs[Keys.PERMISSIONS_ONBOARDING_SHOWN] ?: false
         )
     }
 
@@ -277,6 +279,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateOrbitalCountdownEnabled(enabled: Boolean) = editKey(Keys.ORBITAL_COUNTDOWN, enabled)
     suspend fun updateLiveAudioRingEnabled(enabled: Boolean) = editKey(Keys.LIVE_AUDIO_RING, enabled)
     suspend fun updateGyroShimmerEnabled(enabled: Boolean) = editKey(Keys.GYRO_SHIMMER, enabled)
+    suspend fun updatePermissionsOnboardingShown(shown: Boolean) = editKey(Keys.PERMISSIONS_ONBOARDING_SHOWN, shown)
 
     suspend fun saveBookmarksForVideo(fileName: String, timestampsMs: List<Long>) {
         if (fileName.isBlank() || timestampsMs.isEmpty()) return

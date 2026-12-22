@@ -70,11 +70,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val updateChecker = AppUpdateChecker(application)
 
     private val _liveGlassOpacity = MutableStateFlow<Float?>(null)
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
 
     val settings: StateFlow<RecorderSettings> = combine(
         settingsRepo.settingsFlow,
         _liveGlassOpacity
     ) { persisted, liveOpacity ->
+        _settingsLoaded.value = true
         if (liveOpacity != null) persisted.copy(glassOpacity = liveOpacity) else persisted
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RecorderSettings())
 
@@ -571,6 +574,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun setGyroShimmerEnabled(enabled: Boolean) = viewModelScope.launch {
         feedback.playClick(); settingsRepo.updateGyroShimmerEnabled(enabled)
+    }
+    fun setPermissionsOnboardingShown(shown: Boolean) = viewModelScope.launch {
+        settingsRepo.updatePermissionsOnboardingShown(shown)
     }
 
     fun resetSettingsToDefaults() {

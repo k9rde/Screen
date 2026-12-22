@@ -275,59 +275,52 @@ fun LiquidGlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalLiquidGlass.current
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val t = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
-
-    // Authentic iOS-style Liquid Glass opacity sweep:
-    // t=0 (4%): ultra-clear liquid crystal showing full aurora behind + crisp refraction sheen
-    // t=1 (90%): dense dark frosted navy glass for maximum solid contrast
-    val topFill = if (accentTint != null) {
-        val glassBase = lerp(accentTint, Color(0xFF07182B), t * 0.88f)
-        glassBase.copy(alpha = (0.06f + t * 0.88f).coerceIn(0.05f, 0.94f))
-    } else {
-        val glassTop = lerp(Color(0xFF38BDF8), Color(0xFF071626), t)
-        glassTop.copy(alpha = (0.04f + t * 0.91f).coerceIn(0.03f, 0.95f))
-    }
-
-    val bottomFill = if (accentTint != null) {
-        val glassBottom = lerp(accentTint, Color(0xFF040D1A), t * 0.92f)
-        glassBottom.copy(alpha = (0.03f + t * 0.89f).coerceIn(0.02f, 0.92f))
-    } else {
-        val glassBottom = lerp(Color(0xFF2DD4BF), Color(0xFF040C17), t)
-        glassBottom.copy(alpha = (0.02f + t * 0.91f).coerceIn(0.015f, 0.93f))
-    }
-
-    val tilt = LocalGyroTilt.current
     val specularTint = accentTint ?: glass.accentPrimary
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = glass.borderTopAlpha),
-            specularTint.copy(alpha = glass.borderTopAlpha * 0.78f),
-            Color.White.copy(alpha = glass.borderBottomAlpha)
-        ),
-        start = Offset(tilt.x * 260f, tilt.y * 180f),
-        end = Offset(900f + tilt.x * 260f, 600f + tilt.y * 180f)
-    )
+    val tiltState = LocalGyroTilt.current
 
-    val clickModifier = if (onClick != null) {
-        Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = LiquidGlassPalette.AccentSky.copy(alpha = 0.24f)),
-            onClick = onClick
-        )
-    } else Modifier
+    val topFill = remember(accentTint, t) {
+        if (accentTint != null) {
+            lerp(accentTint, Color(0xFF07182B), t * 0.88f)
+                .copy(alpha = (0.06f + t * 0.88f).coerceIn(0.05f, 0.94f))
+        } else {
+            lerp(Color(0xFF38BDF8), Color(0xFF071626), t)
+                .copy(alpha = (0.04f + t * 0.91f).coerceIn(0.03f, 0.95f))
+        }
+    }
+
+    val bottomFill = remember(accentTint, t) {
+        if (accentTint != null) {
+            lerp(accentTint, Color(0xFF040D1A), t * 0.92f)
+                .copy(alpha = (0.03f + t * 0.89f).coerceIn(0.02f, 0.92f))
+        } else {
+            lerp(Color(0xFF2DD4BF), Color(0xFF040C17), t)
+                .copy(alpha = (0.02f + t * 0.91f).coerceIn(0.015f, 0.93f))
+        }
+    }
 
     val topSheenAlpha = (0.24f * (1f - t * 0.82f)).coerceIn(0.04f, 0.24f)
     val bottomBounceAlpha = (0.16f * (1f - t * 0.80f)).coerceIn(0.03f, 0.16f)
     val borderWidth = (1.35f - t * 0.40f).dp
-    // Only apply drop shadow once glass becomes dense/frosted so Android NEVER draws a dark opaque slab inside transparent glass!
-    val shadowMod = if (t > 0.62f) {
-        val sT = ((t - 0.62f) / 0.38f).coerceIn(0f, 1f)
+    val borderTopAlpha = glass.borderTopAlpha
+    val borderBottomAlpha = glass.borderBottomAlpha
+
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = ripple(color = specularTint.copy(alpha = 0.24f)),
+            onClick = onClick
+        )
+    } else Modifier
+
+    val shadowMod = if (t > 0.65f) {
+        val sT = ((t - 0.65f) / 0.35f).coerceIn(0f, 1f)
         Modifier.shadow(
-            elevation = (10f * sT).dp,
+            elevation = (8f * sT).dp,
             shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.50f * sT),
-            spotColor = specularTint.copy(alpha = 0.24f * sT)
+            ambientColor = Color.Black.copy(alpha = 0.45f * sT),
+            spotColor = specularTint.copy(alpha = 0.20f * sT)
         )
     } else Modifier
 
@@ -335,33 +328,53 @@ fun LiquidGlassCard(
         modifier = modifier
             .then(shadowMod)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(topFill, bottomFill)))
-            .drawWithContent {
-                drawContent()
-                // Crisp liquid specular reflection along top edge
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = topSheenAlpha),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = size.height * 0.28f
-                    )
+            .drawWithCache {
+                val rPx = cornerRadius.toPx()
+                val cr = androidx.compose.ui.geometry.CornerRadius(rPx, rPx)
+                val fillBrush = Brush.verticalGradient(listOf(topFill, bottomFill))
+                val sheenBrush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = topSheenAlpha), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.28f
                 )
-                // Bottom-edge cyan/teal liquid lens bounce
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            specularTint.copy(alpha = bottomBounceAlpha)
-                        ),
-                        startY = size.height * 0.72f,
-                        endY = size.height
-                    )
+                val bounceBrush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, specularTint.copy(alpha = bottomBounceAlpha)),
+                    startY = size.height * 0.72f,
+                    endY = size.height
                 )
+                val borderStroke = Stroke(width = borderWidth.toPx())
+                val staticBorderBrush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = borderTopAlpha),
+                        specularTint.copy(alpha = borderTopAlpha * 0.78f),
+                        Color.White.copy(alpha = borderBottomAlpha)
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height)
+                )
+
+                onDrawWithContent {
+                    drawRect(brush = fillBrush)
+                    drawContent()
+                    drawRect(brush = sheenBrush)
+                    drawRect(brush = bounceBrush)
+                    val tilt = tiltState.value
+                    val borderBrush = if (tilt == Offset.Zero) {
+                        staticBorderBrush
+                    } else {
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = borderTopAlpha),
+                                specularTint.copy(alpha = borderTopAlpha * 0.85f),
+                                Color.White.copy(alpha = borderBottomAlpha)
+                            ),
+                            start = Offset(tilt.x * 220f, tilt.y * 160f),
+                            end = Offset(size.width + tilt.x * 220f, size.height + tilt.y * 160f)
+                        )
+                    }
+                    drawRoundRect(brush = borderBrush, cornerRadius = cr, style = borderStroke)
+                }
             }
-            .border(width = borderWidth, brush = borderBrush, shape = shape)
             .then(clickModifier)
             .padding(contentPadding),
         content = content

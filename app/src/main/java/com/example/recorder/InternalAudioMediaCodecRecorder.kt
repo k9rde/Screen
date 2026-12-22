@@ -74,13 +74,33 @@ class InternalAudioMediaCodecRecorder(
     private var audioFeedThread: Thread? = null
     private var audioDrainThread: Thread? = null
 
-    private val hasAudioTrack =
+    private val wantsAudioTrack =
         (captureInternalAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mediaProjection != null) ||
             captureMicAudio
+    @Volatile private var activeAudioTrack = false
+    private var selectedAudioChannels = audioChannels
 
     private var pauseStartNs = 0L
     @Volatile private var totalPausedNs = 0L
     private var lastLevelEmitMs = 0L
+
+    var configuredWidth: Int = width
+        private set
+    var configuredHeight: Int = height
+        private set
+    var configuredFps: Int = fps
+        private set
+    var didFallbackVideoConfig: Boolean = false
+        private set
+
+    private data class VideoCandidate(
+        val mime: String,
+        val w: Int,
+        val h: Int,
+        val fps: Int,
+        val bitrate: Int,
+        val isFallback: Boolean
+    )
 
     @SuppressLint("MissingPermission")
     fun prepareAndStart(): Surface {
@@ -88,54 +108,51 @@ class InternalAudioMediaCodecRecorder(
         videoEncoder = vCodec
         inputSurface = surface
 
-        val sampleRate = 48000
-        if (hasAudioTrack) {
-            val audioFormat = MediaFormat.createAudioFormat(
-                MediaFormat.MIMETYPE_AUDIO_AAC,
-                sampleRate,
-                audioChannels
-            ).apply {
-                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                setInteger(MediaFormat.KEY_BIT_RATE, audioBitrateBps)
-                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
-            }
-            val aCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-            aCodec.configure(audioFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            aCodec.start()
-            audioEncoder = aCodec
+        var selectedSampleRate = 48000
+        selectedAudioChannels = audioChannels
+        activeAudioTrack = false
+        if (wantsAudioTrack) {
+            val audioPair = createAndStartAudioEncoder()
+            if (audioPair != null) {
+                audioEncoder = audioPair.first
+                selectedSampleRate = audioPair.second
+                selectedAudioChannels = audioPair.third
+                val selectedChannels = selectedAudioChannels
+                activeAudioTrack = true
 
-            val channelMask = if (audioChannels == 2) {
-                AudioFormat.CHANNEL_IN_STEREO
-            } else {
-                AudioFormat.CHANNEL_IN_MONO
-            }
-            val minBuf = AudioRecord.getMinBufferSize(
-                sampleRate,
-                channelMask,
-                AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(4096)
+                val channelMask = if (selectedChannels == 2) {
+                    AudioFormat.CHANNEL_IN_STEREO
+                } else {
+                    AudioFormat.CHANNEL_IN_MONO
+                }
+                val minBuf = AudioRecord.getMinBufferSize(
+                    selectedSampleRate,
+                    channelMask,
+                    AudioFormat.ENCODING_PCM_16BIT
+                ).coerceAtLeast(4096)
 
-            val format = AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(sampleRate)
-                .setChannelMask(channelMask)
-                .build()
+                val format = AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(selectedSampleRate)
+                    .setChannelMask(channelMask)
+                    .build()
 
-            if (captureInternalAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mediaProjection != null) {
-                internalAudioRecord = createInternalAudioRecord(mediaProjection, format, minBuf)
-            }
+                if (captureInternalAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mediaProjection != null) {
+                    internalAudioRecord = createInternalAudioRecord(mediaProjection, format, minBuf)
+                }
 
-            if (captureMicAudio) {
-                micAudioRecord = runCatching {
-                    AudioRecord(
-                        MediaRecorder.AudioSource.MIC,
-                        sampleRate,
-                        channelMask,
-                        AudioFormat.ENCODING_PCM_16BIT,
-                        minBuf * 2
-                    ).takeIf { it.state == AudioRecord.STATE_INITIALIZED }
-                        ?.apply { startRecording() }
-                }.getOrNull()
+                if (captureMicAudio) {
+                    micAudioRecord = runCatching {
+                        AudioRecord(
+                            MediaRecorder.AudioSource.MIC,
+                            selectedSampleRate,
+                            channelMask,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            minBuf * 2
+                        ).takeIf { it.state == AudioRecord.STATE_INITIALIZED }
+                            ?.apply { startRecording() }
+                    }.getOrNull()
+                }
             }
         }
 
@@ -147,33 +164,126 @@ class InternalAudioMediaCodecRecorder(
 
         isCapturing.set(true)
         isDraining.set(true)
-        startThreads(sampleRate)
+        startThreads(selectedSampleRate)
         return surface
+    }
+
+    private fun createAndStartAudioEncoder(): Triple<MediaCodec, Int, Int>? {
+        val sampleRates = listOf(48000, 44100)
+        val channelOptions = if (audioChannels == 2) listOf(2, 1) else listOf(1)
+        val bitrates = listOf(audioBitrateBps, 192_000, 128_000, 96_000).distinct()
+
+        for (sr in sampleRates) {
+            for (ch in channelOptions) {
+                for (br in bitrates) {
+                    var codec: MediaCodec? = null
+                    try {
+                        val audioFormat = MediaFormat.createAudioFormat(
+                            MediaFormat.MIMETYPE_AUDIO_AAC,
+                            sr,
+                            ch
+                        ).apply {
+                            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                            setInteger(MediaFormat.KEY_BIT_RATE, br)
+                            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+                        }
+                        codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+                        codec.configure(audioFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                        codec.start()
+                        return Triple(codec, sr, ch)
+                    } catch (_: Throwable) {
+                        runCatching { codec?.release() }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun align16(value: Int): Int = ((value / 16) * 16).coerceAtLeast(320)
+
+    private fun scaledDimensions(maxShortEdge: Int): Pair<Int, Int> {
+        val isLandscape = width > height
+        val shortSrc = minOf(width, height).coerceAtLeast(320)
+        val longSrc = maxOf(width, height).coerceAtLeast(320)
+        val ratio = longSrc.toFloat() / shortSrc.toFloat()
+        val newShort = align16(minOf(shortSrc, maxShortEdge))
+        val newLong = align16((newShort * ratio).toInt())
+        return if (isLandscape) newLong to newShort else newShort to newLong
     }
 
     private fun createAndStartVideoEncoder(): Pair<MediaCodec, Surface> {
         val preferredMime = if (useHevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
-        return runCatching {
-            configureVideoCodec(preferredMime)
-        }.getOrElse {
-            if (useHevc) {
-                configureVideoCodec(MediaFormat.MIMETYPE_VIDEO_AVC)
-            } else {
-                throw it
+        val mimes = if (useHevc) listOf(preferredMime, MediaFormat.MIMETYPE_VIDEO_AVC) else listOf(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val fpsSteps = listOf(fps, 60, 30).filter { it <= fps }.distinct()
+        val candidates = mutableListOf<VideoCandidate>()
+
+        for (mime in mimes) {
+            for (targetFps in fpsSteps) {
+                val safeBitrate = if (targetFps < fps) {
+                    (videoBitrateBps.toLong() * targetFps / fps.coerceAtLeast(1))
+                        .coerceIn(4_000_000L, 20_000_000L).toInt()
+                } else {
+                    videoBitrateBps
+                }
+                candidates += VideoCandidate(
+                    mime = mime,
+                    w = align16(width),
+                    h = align16(height),
+                    fps = targetFps,
+                    bitrate = safeBitrate,
+                    isFallback = (mime != preferredMime || targetFps != fps)
+                )
             }
         }
+
+        // Guaranteed mid/low-tier hardware fallbacks (fixes Error 0xfffffc0e / -1010 on 60Hz chips)
+        val (w720, h720) = scaledDimensions(720)
+        candidates += VideoCandidate(MediaFormat.MIMETYPE_VIDEO_AVC, w720, h720, 60.coerceAtMost(fps), 8_000_000, isFallback = true)
+        candidates += VideoCandidate(MediaFormat.MIMETYPE_VIDEO_AVC, w720, h720, 30, 6_000_000, isFallback = true)
+
+        val (w480, h480) = scaledDimensions(480)
+        candidates += VideoCandidate(MediaFormat.MIMETYPE_VIDEO_AVC, w480, h480, 30, 4_000_000, isFallback = true)
+
+        val distinctCandidates = candidates.distinctBy { "${it.mime}|${it.w}x${it.h}@${it.fps}|${it.bitrate}" }
+        var lastError: Throwable? = null
+
+        for (c in distinctCandidates) {
+            var codec: MediaCodec? = null
+            var surface: Surface? = null
+            try {
+                val pair = configureVideoCodec(c.mime, c.w, c.h, c.fps, c.bitrate)
+                codec = pair.first
+                surface = pair.second
+                configuredWidth = c.w
+                configuredHeight = c.h
+                configuredFps = c.fps
+                didFallbackVideoConfig = c.isFallback
+                return pair
+            } catch (t: Throwable) {
+                lastError = t
+                runCatching { surface?.release() }
+                runCatching { codec?.release() }
+            }
+        }
+
+        throw lastError ?: IllegalStateException("No compatible video encoder found")
     }
 
-    private fun configureVideoCodec(mime: String): Pair<MediaCodec, Surface> {
-        val videoFormat = MediaFormat.createVideoFormat(mime, width, height).apply {
+    private fun configureVideoCodec(
+        mime: String,
+        targetW: Int,
+        targetH: Int,
+        targetFps: Int,
+        targetBitrate: Int
+    ): Pair<MediaCodec, Surface> {
+        val videoFormat = MediaFormat.createVideoFormat(mime, targetW, targetH).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, videoBitrateBps)
-            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, targetFps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000L)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                setInteger(MediaFormat.KEY_OPERATING_RATE, fps)
-            }
+            // Intentionally omit KEY_OPERATING_RATE: many Android 60Hz/MediaTek/Kirin encoders reject it with Error 0xfffffc0e (-1010).
         }
         val codec = MediaCodec.createEncoderByType(mime)
         codec.configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -225,9 +335,9 @@ class InternalAudioMediaCodecRecorder(
         videoDrainThread = thread(name = "ScreenVideoDrain") {
             drainVideoEncoder()
         }
-        if (hasAudioTrack) {
+        if (activeAudioTrack) {
             audioFeedThread = thread(name = "ScreenAudioFeed") {
-                feedAudioEncoder(sampleRate)
+                feedAudioEncoder(sampleRate, selectedAudioChannels)
             }
             audioDrainThread = thread(name = "ScreenAudioDrain") {
                 drainAudioEncoder()
@@ -284,9 +394,9 @@ class InternalAudioMediaCodecRecorder(
         }
     }
 
-    private fun feedAudioEncoder(sampleRate: Int) {
+    private fun feedAudioEncoder(sampleRate: Int, channelCount: Int) {
         val codec = audioEncoder ?: return
-        val shortsPerRead = 1024 * audioChannels
+        val shortsPerRead = 1024 * channelCount
         val internalBuf = ShortArray(shortsPerRead)
         val micBuf = ShortArray(shortsPerRead)
         val mixedBytes = ByteArray(shortsPerRead * 2)
@@ -340,7 +450,7 @@ class InternalAudioMediaCodecRecorder(
                 } else {
                     (totalSamplesSent * 1_000_000L) / sampleRate
                 }
-                totalSamplesSent += (count / audioChannels)
+                totalSamplesSent += (count / channelCount.coerceAtLeast(1))
                 runCatching {
                     codec.queueInputBuffer(inIndex, 0, mixedBytes.size, ptsUs, 0)
                 }
@@ -434,7 +544,7 @@ class InternalAudioMediaCodecRecorder(
     private fun tryStartMuxerLocked() {
         if (muxerStarted) return
         val videoReady = videoTrackIndex >= 0 && pendingVideoSamples.isNotEmpty()
-        val audioReady = !hasAudioTrack || (audioTrackIndex >= 0 && pendingAudioSamples.isNotEmpty())
+        val audioReady = !activeAudioTrack || (audioTrackIndex >= 0 && pendingAudioSamples.isNotEmpty())
         if (!videoReady || !audioReady) return
 
         val started = runCatching {
@@ -452,7 +562,7 @@ class InternalAudioMediaCodecRecorder(
             if (wrote) videoSampleCount.incrementAndGet()
         }
 
-        if (hasAudioTrack && audioTrackIndex >= 0) {
+        if (activeAudioTrack && audioTrackIndex >= 0) {
             while (pendingAudioSamples.isNotEmpty()) {
                 val sample = pendingAudioSamples.removeFirst()
                 val wrote = runCatching {
@@ -509,7 +619,7 @@ class InternalAudioMediaCodecRecorder(
             pendingVideoSamples.clear()
             pendingAudioSamples.clear()
             val hasRequiredVideoSamples = videoTrackIndex >= 0 && videoSampleCount.get() > 0
-            val hasRequiredAudioSamples = !hasAudioTrack || (audioTrackIndex >= 0 && audioSampleCount.get() > 0)
+            val hasRequiredAudioSamples = !activeAudioTrack || (audioTrackIndex >= 0 && audioSampleCount.get() > 0)
             if (muxerStarted && hasRequiredVideoSamples && hasRequiredAudioSamples) {
                 finalizedValidFile = runCatching {
                     muxer?.stop()

@@ -57,10 +57,12 @@ import com.example.ui.theme.TabularNumberStyle
 import kotlin.math.abs
 
 /**
- * Lightweight normalized device tilt offset (-1f..1f) driven by accelerometer when
- * gyroShimmerEnabled is active, allowing GPU-composited specular rim shimmer on cards.
+ * Zero-recomposition tilt state (-1f..1f) driven by accelerometer only when gyroShimmerEnabled
+ * is active. Read ONLY inside draw phase (drawWithContent / graphicsLayer) so cards never recompose.
  */
-val LocalGyroTilt = staticCompositionLocalOf { Offset.Zero }
+val LocalGyroTilt = staticCompositionLocalOf<androidx.compose.runtime.State<Offset>> {
+    mutableStateOf(Offset.Zero)
+}
 
 @Composable
 fun GyroShimmerHost(
@@ -69,11 +71,11 @@ fun GyroShimmerHost(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var tilt by remember { mutableStateOf(Offset.Zero) }
+    val tiltState = remember { mutableStateOf(Offset.Zero) }
 
     DisposableEffect(enabled, lifecycleOwner) {
         if (!enabled) {
-            tilt = Offset.Zero
+            tiltState.value = Offset.Zero
             return@DisposableEffect onDispose {}
         }
 
@@ -88,7 +90,7 @@ fun GyroShimmerHost(
             override fun onSensorChanged(event: SensorEvent?) {
                 val e = event ?: return
                 val now = System.currentTimeMillis()
-                if (now - lastUpdateMs < 40L) return // ~25Hz low-overhead feed smoothed smoothly
+                if (now - lastUpdateMs < 50L) return // ~20Hz low-overhead feed read only in draw phase
                 lastUpdateMs = now
 
                 val rotation = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
@@ -109,8 +111,9 @@ fun GyroShimmerHost(
                 val targetY = ((rawY - 4.5f) / 7.5f).coerceIn(-1f, 1f)
                 smoothX += (targetX - smoothX) * 0.25f
                 smoothY += (targetY - smoothY) * 0.25f
-                if (abs(smoothX - tilt.x) > 0.025f || abs(smoothY - tilt.y) > 0.025f) {
-                    tilt = Offset(smoothX, smoothY)
+                val prev = tiltState.value
+                if (abs(smoothX - prev.x) > 0.03f || abs(smoothY - prev.y) > 0.03f) {
+                    tiltState.value = Offset(smoothX, smoothY)
                 }
             }
 
@@ -135,7 +138,7 @@ fun GyroShimmerHost(
         }
     }
 
-    CompositionLocalProvider(LocalGyroTilt provides tilt) {
+    CompositionLocalProvider(LocalGyroTilt provides tiltState) {
         content()
     }
 }

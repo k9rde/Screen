@@ -367,7 +367,8 @@ data class RecorderSettings(
     val accentTheme: AuraAccentTheme = AuraAccentTheme.SKY_TEAL,
     val orbitalCountdownEnabled: Boolean = true,
     val liveAudioRingEnabled: Boolean = true,
-    val gyroShimmerEnabled: Boolean = true
+    val gyroShimmerEnabled: Boolean = false,
+    val permissionsOnboardingShown: Boolean = false
 ) {
     fun resolvedRelativePath(): String {
         return when (storagePreset) {

@@ -284,11 +284,15 @@ class ScreenRecordService : Service() {
             )
             val surface: Surface = codecRec.prepareAndStart()
             internalCodecRecorder = codecRec
+            val encW = codecRec.configuredWidth
+            val encH = codecRec.configuredHeight
+            currentWidth = encW
+            currentHeight = encH
 
             virtualDisplay = projection.createVirtualDisplay(
                 "ScreenCaptureDisplay",
-                w,
-                h,
+                encW,
+                encH,
                 dpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 surface,
@@ -552,12 +556,14 @@ class ScreenRecordService : Service() {
             )
             val surface = codecRec.prepareAndStart()
             internalCodecRecorder = codecRec
+            val encW = codecRec.configuredWidth
+            val encH = codecRec.configuredHeight
 
             if (virtualDisplay == null) {
                 virtualDisplay = projection.createVirtualDisplay(
                     "ScreenReplayDisplay",
-                    w,
-                    h,
+                    encW,
+                    encH,
                     dpi,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                     surface,
@@ -565,6 +571,7 @@ class ScreenRecordService : Service() {
                     null
                 )
             } else {
+                runCatching { virtualDisplay?.resize(encW, encH, dpi) }
                 virtualDisplay?.surface = surface
             }
             true
