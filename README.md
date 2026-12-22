@@ -23,8 +23,8 @@
 | **جودة ومعدل إطارات فائق** | تسجيل بدقة تصل إلى 1440p QHD و **120 FPS** ومعدل بت حتى **48 Mbps** | `PRO` مجاني |
 | **صوت النظام والميكروفون** | تسجيل الصوت الداخلي (Android 10+) أو الميكروفون أو كليهما بجودة **320 kbps** Stereo/Mono | `PRO` مجاني |
 | **الإعادة الفورية (Instant Replay)** | حفظ آخر 15 إلى **120 ثانية** من الشاشة بضغطة زر مع حساب ذكي للمساحة | `PRO` مجاني |
-| **تصميم Dark Liquid Glass** | أسطح زجاجية داكنة شفافة (بدون وضع نهار) بمعدل 120Hz+ وتحكم حي بالشفافية | مدمج |
-| **علامة الماوس ومجلد الحفظ** | مؤشر ماوس عائم قابل للتخصيص، اختيار مجلد حفظ مخصص (SAF)، وتأكيد قبل الحذف | مدمج |
+| **ميزات حصرية قابلة للتبديل** | كبسولة تحكم عائمة، قلم شرح متلاشي، علامات لحظات مهمة، قص فيديو، وملخص ما بعد الحفظ | مدمج |
+| **تصميم Dark Liquid Glass و Aura** | أسطح زجاجية داكنة شفافة (4 ألوان Aura) مع تحكم حي بالشفافية ولمعان 120Hz | مدمج |
 | **استمرار عند قفل الشاشة ولغتان** | حماية ضد التوقف عند إطفاء الشاشة (WakeLock) وواجهة عربية/إنجليزية كاملة | مدمج |
 | **تحديث مباشر داخل التطبيق** | تحميل وتثبيت التحديثات تلقائياً مع شريط تقدم حي وفحص توافق التوقيع | مدمج |
 | **خصوصية محلية 100%** | جميع التسجيلات تحفظ محلياً في جهازك دون رفع أي بيانات | موثوق |
@@ -36,20 +36,20 @@
 <div align="center">
 <table>
   <tr>
-    <td align="center" width="33%">
-      <sub><strong style="color:#38BDF8">VIDEOS & STORAGE</strong></sub><br/>
+    <td align="center" width="33%" valign="top">
+      <sub><strong style="color:#38BDF8">VIDEOS &amp; STORAGE</strong></sub><br/>
       <strong>المعرض والمساحة المتوفرة</strong><br/><br/>
-      <em>تحكم فوري بالتسجيل والمقاطع الفورية</em>
+      <img src="docs/screenshots/home.jpg" alt="GlintRec Home Gallery" width="230" />
     </td>
-    <td align="center" width="33%">
-      <sub><strong style="color:#A855F7">VIDEO & AUDIO PRO</strong></sub><br/>
-      <strong>إعدادات فيديو وصوت احترافية</strong><br/><br/>
-      <em>قوالب سريعة ودعم 120Hz و 320 kbps</em>
+    <td align="center" width="33%" valign="top">
+      <sub><strong style="color:#A855F7">LIQUID GLASS &amp; AURA</strong></sub><br/>
+      <strong>الشفافية والميزات الحصرية</strong><br/><br/>
+      <img src="docs/screenshots/settings.jpg" alt="GlintRec Liquid Glass Settings" width="230" />
     </td>
-    <td align="center" width="33%">
-      <sub><strong style="color:#2DD4BF">LIQUID GLASS UI</strong></sub><br/>
-      <strong>تحكم حي بشفافية الزجاج</strong><br/><br/>
-      <em>استجابة سلسة وتحديث مباشر داخل التطبيق</em>
+    <td align="center" width="33%" valign="top">
+      <sub><strong style="color:#2DD4BF">TRIMMER &amp; BOOKMARKS</strong></sub><br/>
+      <strong>قص الفيديو والتقاط الإطار</strong><br/><br/>
+      <img src="docs/screenshots/trimmer.jpg" alt="GlintRec Glass Video Trimmer" width="230" />
     </td>
   </tr>
 </table>

@@ -30,7 +30,7 @@
     }
     .container {
       width: 100%;
-      max-width: 520px;
+      max-width: 760px;
       background: var(--glass);
       backdrop-filter: blur(28px) saturate(175%);
       -webkit-backdrop-filter: blur(28px) saturate(175%);
@@ -81,6 +81,7 @@
     }
     .cta-btn {
       width: 100%;
+      max-width: 460px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -96,6 +97,96 @@
       transition: transform 0.2s ease;
     }
     .cta-btn:active { transform: scale(0.98); }
+    .shots-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .shots-heading {
+      font-size: 17px;
+      font-weight: 800;
+      text-align: center;
+      color: #FFFFFF;
+    }
+    .shots-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .shot-card {
+      background: rgba(10, 26, 44, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .shot-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+    .shot-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      direction: ltr;
+    }
+    .shot-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #F8FAFC;
+      text-align: center;
+    }
+    .shot-img {
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: block;
+    }
+    @media (max-width: 600px) {
+      .shots-grid {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        padding-bottom: 6px;
+        gap: 12px;
+      }
+      .shot-card {
+        flex: 0 0 72%;
+        scroll-snap-align: center;
+      }
+    }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 8, 18, 0.90);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 90vh;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+    }
     .cards {
       width: 100%;
       display: flex;
@@ -199,6 +290,27 @@
       <span>تحميل التطبيق للأندرويد (APK)</span>
     </a>
 
+    <section class="shots-section" aria-label="لقطات من داخل التطبيق">
+      <h2 class="shots-heading">لقطات من داخل التطبيق</h2>
+      <div class="shots-grid">
+        <figure class="shot-card" data-full="screenshots/home.jpg">
+          <span class="shot-tag" style="color:#38BDF8">VIDEOS &amp; STORAGE</span>
+          <figcaption class="shot-title">المعرض والمساحة المتوفرة</figcaption>
+          <img src="screenshots/home.jpg" alt="واجهة معرض التسجيلات في GlintRec" class="shot-img" loading="lazy" />
+        </figure>
+        <figure class="shot-card" data-full="screenshots/settings.jpg">
+          <span class="shot-tag" style="color:#A855F7">LIQUID GLASS &amp; AURA</span>
+          <figcaption class="shot-title">الشفافية والميزات الحصرية</figcaption>
+          <img src="screenshots/settings.jpg" alt="إعدادات الزجاج الشفاف والميزات الحصرية في GlintRec" class="shot-img" loading="lazy" />
+        </figure>
+        <figure class="shot-card" data-full="screenshots/trimmer.jpg">
+          <span class="shot-tag" style="color:#2DD4BF">TRIMMER &amp; BOOKMARKS</span>
+          <figcaption class="shot-title">قص الفيديو والتقاط الإطار</figcaption>
+          <img src="screenshots/trimmer.jpg" alt="أداة قص الفيديو وعلامات اللحظات المهمة في GlintRec" class="shot-img" loading="lazy" />
+        </figure>
+      </div>
+    </section>
+
     <section class="cards">
       <article class="feature-card">
         <h3>جودة سينمائية حتى 120 FPS و 48 Mbps</h3>
@@ -233,6 +345,10 @@
     </section>
   </main>
 
+  <div class="lightbox" id="lightbox" role="dialog" aria-label="معاينة الصورة">
+    <img id="lightbox-img" src="" alt="لقطة مكبّرة من التطبيق" />
+  </div>
+
   <script>
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
       .then(r => r.ok ? r.json() : null)
@@ -242,6 +358,19 @@
             'الإصدار ' + data.versionName + ' • GlintRec • Android 7.0+';
         }
       }).catch(() => {});
+
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    document.querySelectorAll('.shot-card').forEach(card => {
+      card.addEventListener('click', () => {
+        lightboxImg.src = card.dataset.full;
+        lightbox.classList.add('open');
+      });
+    });
+    lightbox.addEventListener('click', () => {
+      lightbox.classList.remove('open');
+      lightboxImg.src = '';
+    });
   </script>
 </body>
 </html>
