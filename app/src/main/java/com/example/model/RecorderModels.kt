@@ -9,6 +9,41 @@ enum class AppLanguage(val code: String, val labelNative: String) {
 }
 
 @Keep
+enum class AuraAccentTheme(
+    val labelAr: String,
+    val labelEn: String,
+    val primaryHex: Long,
+    val secondaryHex: Long,
+    val tertiaryHex: Long,
+    val canvasTopHex: Long,
+    val canvasMidHex: Long,
+    val canvasBottomHex: Long
+) {
+    SKY_TEAL(
+        "سماوي وفيروزي", "Sky & Teal",
+        0xFF38BDF8, 0xFF2DD4BF, 0xFF818CF8,
+        0xFF061124, 0xFF081C33, 0xFF072434
+    ),
+    NEON_VIOLET(
+        "بنفسجي نيون", "Neon Violet",
+        0xFFA78BFA, 0xFFF472B6, 0xFF60A5FA,
+        0xFF0E0922, 0xFF1A1038, 0xFF121836
+    ),
+    EMERALD(
+        "زمردي مضيء", "Emerald Glow",
+        0xFF34D399, 0xFF2DD4BF, 0xFF38BDF8,
+        0xFF051A16, 0xFF072622, 0xFF061F2D
+    ),
+    WARM_AMBER(
+        "عنبر دافئ", "Warm Amber",
+        0xFFFBBF24, 0xFFFB923C, 0xFFF43F5E,
+        0xFF190F08, 0xFF26160B, 0xFF1F1221
+    );
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.ARABIC) labelAr else labelEn
+}
+
+@Keep
 enum class CursorStyle(val labelAr: String, val labelEn: String) {
     CLASSIC_ARROW("سهم كلاسيكي مضيء", "Glowing Classic Arrow"),
     NEON_RING("حلقة نيون زجاجية", "Neon Glass Ring"),
@@ -319,7 +354,20 @@ data class RecorderSettings(
     val hapticsEnabled: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val keepScreenOn: Boolean = true,
-    val singleAppCaptureChoice: Boolean = true
+    val singleAppCaptureChoice: Boolean = true,
+
+    // Exclusive Features (All individually toggleable in Settings)
+    val floatingPillEnabled: Boolean = true,
+    val fadeInkEnabled: Boolean = false,
+    val liveBookmarksEnabled: Boolean = true,
+    val inAppTrimmerEnabled: Boolean = true,
+    val postRecordSheetEnabled: Boolean = true,
+
+    // Aura Theme & 120Hz Signature Animations
+    val accentTheme: AuraAccentTheme = AuraAccentTheme.SKY_TEAL,
+    val orbitalCountdownEnabled: Boolean = true,
+    val liveAudioRingEnabled: Boolean = true,
+    val gyroShimmerEnabled: Boolean = true
 ) {
     fun resolvedRelativePath(): String {
         return when (storagePreset) {

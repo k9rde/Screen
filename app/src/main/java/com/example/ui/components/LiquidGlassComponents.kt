@@ -128,19 +128,18 @@ fun AmbientAuroraBackground(
 
                 val bgBrush = Brush.verticalGradient(
                     colors = listOf(
-                        LiquidGlassPalette.DarkCanvasTop,
-                        LiquidGlassPalette.DarkCanvasMid,
-                        LiquidGlassPalette.DarkCanvasBottom
+                        glass.canvasTop,
+                        glass.canvasMid,
+                        glass.canvasBottom
                     )
                 )
 
-                // Pre-compute luminous radial aurora brushes once per resize (zero per-frame allocations!)
                 val orb1Center = Offset(w * 0.16f, h * 0.12f)
                 val orb1Radius = w * 0.85f
                 val orb1Brush = Brush.radialGradient(
                     colors = listOf(
-                        LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.52f * boost),
-                        LiquidGlassPalette.OrbSky.copy(alpha = 0.18f * boost),
+                        glass.accentPrimary.copy(alpha = 0.50f * boost),
+                        glass.accentPrimary.copy(alpha = 0.18f * boost),
                         Color.Transparent
                     ),
                     center = orb1Center,
@@ -151,8 +150,8 @@ fun AmbientAuroraBackground(
                 val orb2Radius = w * 0.78f
                 val orb2Brush = Brush.radialGradient(
                     colors = listOf(
-                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.44f * boost),
-                        LiquidGlassPalette.OrbDeepCyan.copy(alpha = 0.16f * boost),
+                        glass.accentSecondary.copy(alpha = 0.44f * boost),
+                        glass.accentSecondary.copy(alpha = 0.16f * boost),
                         Color.Transparent
                     ),
                     center = orb2Center,
@@ -163,8 +162,8 @@ fun AmbientAuroraBackground(
                 val orb3Radius = w * 0.76f
                 val orb3Brush = Brush.radialGradient(
                     colors = listOf(
-                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.40f * boost),
-                        LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.14f * boost),
+                        glass.accentTertiary.copy(alpha = 0.40f * boost),
+                        glass.accentPrimary.copy(alpha = 0.14f * boost),
                         Color.Transparent
                     ),
                     center = orb3Center,
@@ -175,15 +174,14 @@ fun AmbientAuroraBackground(
                 val orb4Radius = w * 0.72f
                 val orb4Brush = Brush.radialGradient(
                     colors = listOf(
-                        LiquidGlassPalette.OrbSky.copy(alpha = 0.42f * boost),
-                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.18f * boost),
+                        glass.accentPrimary.copy(alpha = 0.42f * boost),
+                        glass.accentSecondary.copy(alpha = 0.18f * boost),
                         Color.Transparent
                     ),
                     center = orb4Center,
                     radius = orb4Radius
                 )
 
-                // Pre-compute curved flowing liquid light ribbons once per resize
                 val wave1 = Path().apply {
                     moveTo(-w * 0.1f, h * 0.24f)
                     cubicTo(w * 0.25f, h * 0.08f, w * 0.65f, h * 0.40f, w * 1.1f, h * 0.22f)
@@ -193,9 +191,9 @@ fun AmbientAuroraBackground(
                 }
                 val wave1Brush = Brush.linearGradient(
                     colors = listOf(
-                        LiquidGlassPalette.OrbSky.copy(alpha = 0.22f * boost),
-                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.28f * boost),
-                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.16f * boost)
+                        glass.accentPrimary.copy(alpha = 0.22f * boost),
+                        glass.accentSecondary.copy(alpha = 0.28f * boost),
+                        glass.accentTertiary.copy(alpha = 0.16f * boost)
                     ),
                     start = Offset(0f, h * 0.14f),
                     end = Offset(w, h * 0.44f)
@@ -207,8 +205,8 @@ fun AmbientAuroraBackground(
                 val crest1Brush = Brush.linearGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color(0xFF7DD3FC).copy(alpha = 0.46f * boost),
-                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.42f * boost),
+                        Color.White.copy(alpha = 0.34f * boost),
+                        glass.accentSecondary.copy(alpha = 0.42f * boost),
                         Color.Transparent
                     )
                 )
@@ -222,9 +220,9 @@ fun AmbientAuroraBackground(
                 }
                 val wave2Brush = Brush.linearGradient(
                     colors = listOf(
-                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.24f * boost),
-                        LiquidGlassPalette.OrbElectricBlue.copy(alpha = 0.22f * boost),
-                        LiquidGlassPalette.OrbTeal.copy(alpha = 0.26f * boost)
+                        glass.accentTertiary.copy(alpha = 0.24f * boost),
+                        glass.accentPrimary.copy(alpha = 0.22f * boost),
+                        glass.accentSecondary.copy(alpha = 0.26f * boost)
                     ),
                     start = Offset(0f, h * 0.52f),
                     end = Offset(w, h * 0.88f)
@@ -236,8 +234,8 @@ fun AmbientAuroraBackground(
                 val crest2Brush = Brush.linearGradient(
                     colors = listOf(
                         Color.Transparent,
-                        LiquidGlassPalette.OrbIndigo.copy(alpha = 0.44f * boost),
-                        LiquidGlassPalette.OrbSky.copy(alpha = 0.40f * boost),
+                        glass.accentTertiary.copy(alpha = 0.44f * boost),
+                        glass.accentPrimary.copy(alpha = 0.40f * boost),
                         Color.Transparent
                     )
                 )
@@ -299,13 +297,16 @@ fun LiquidGlassCard(
         glassBottom.copy(alpha = (0.02f + t * 0.91f).coerceIn(0.015f, 0.93f))
     }
 
-    val specularTint = accentTint ?: LiquidGlassPalette.AccentSky
+    val tilt = LocalGyroTilt.current
+    val specularTint = accentTint ?: glass.accentPrimary
     val borderBrush = Brush.linearGradient(
         colors = listOf(
             Color.White.copy(alpha = glass.borderTopAlpha),
-            specularTint.copy(alpha = glass.borderTopAlpha * 0.75f),
+            specularTint.copy(alpha = glass.borderTopAlpha * 0.78f),
             Color.White.copy(alpha = glass.borderBottomAlpha)
-        )
+        ),
+        start = Offset(tilt.x * 260f, tilt.y * 180f),
+        end = Offset(900f + tilt.x * 260f, 600f + tilt.y * 180f)
     )
 
     val clickModifier = if (onClick != null) {
@@ -416,10 +417,11 @@ fun CyanTealCtaButton(
     cornerRadius: Dp = 20.dp,
     content: @Composable RowScope.() -> Unit
 ) {
+    val glass = LocalLiquidGlass.current
     val shape = RoundedCornerShape(cornerRadius)
     val gradient = Brush.linearGradient(
         colors = if (enabled) {
-            listOf(LiquidGlassPalette.AccentSky, LiquidGlassPalette.AccentTeal)
+            listOf(glass.accentPrimary, glass.accentSecondary)
         } else {
             listOf(Color(0xFF334155), Color(0xFF475569))
         }
@@ -430,8 +432,8 @@ fun CyanTealCtaButton(
             .shadow(
                 elevation = if (enabled) 16.dp else 0.dp,
                 shape = shape,
-                ambientColor = LiquidGlassPalette.AccentSky.copy(alpha = 0.45f),
-                spotColor = LiquidGlassPalette.AccentTeal.copy(alpha = 0.60f)
+                ambientColor = glass.accentPrimary.copy(alpha = 0.45f),
+                spotColor = glass.accentSecondary.copy(alpha = 0.60f)
             )
             .clip(shape)
             .background(gradient)
@@ -943,6 +945,8 @@ fun GlassBottomNavigationBar(
     recordingStatus: RecordingStatus,
     onSelectTab: (MainTab) -> Unit,
     onCenterRecordClick: () -> Unit,
+    audioLevel: Float = 0f,
+    audioRingEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLiquidGlass.current
@@ -1050,14 +1054,24 @@ fun GlassBottomNavigationBar(
                 listOf(Color(0xFF7CE2FF), LiquidGlassPalette.AccentBlue)
             )
         }
-        val glowSpot = if (isRecording || isReplay) LiquidGlassPalette.RecordRed else LiquidGlassPalette.AccentSky
+        val glowSpot = if (isRecording || isReplay) LiquidGlassPalette.RecordRed else glass.accentPrimary
 
         Box(
             modifier = Modifier
                 .offset(y = (-14).dp)
-                .size(70.dp)
-                .graphicsLayer {
-                    scaleX = centerScale
+                .size(84.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            LiveAudioVisualizerRing(
+                audioLevel = audioLevel,
+                active = audioRingEnabled && (isRecording || isReplay),
+                size = 78.dp
+            )
+            Box(
+                modifier = Modifier
+                    .size(70.dp)
+                    .graphicsLayer {
+                        scaleX = centerScale
                     scaleY = centerScale
                 }
                 .clip(CircleShape)
@@ -1098,6 +1112,7 @@ fun GlassBottomNavigationBar(
                     modifier = Modifier.size(28.dp)
                 )
             }
+        }
         }
     }
 }

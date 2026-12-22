@@ -51,7 +51,7 @@ jobs:
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           fi
 
-      - name: Prepare Signing Keystore (Secrets or Deterministic Fallback)
+      - name: Prepare Signing Keystore (Permanent Secrets or Deterministic Debug Key)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
@@ -61,28 +61,42 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASS" ] && [ -n "$SECRET_KEY_ALIAS" ] && [ -n "$SECRET_KEY_PASS" ]; then
             echo "Using permanent release keystore from GitHub Secrets."
-            echo "$KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
             STORE_PASS="$SECRET_STORE_PASS"
             KEY_ALIAS="$SECRET_KEY_ALIAS"
             KEY_PASS="$SECRET_KEY_PASS"
+          elif [ -n "$KEYSTORE_BASE64" ] || [ -n "$SECRET_STORE_PASS" ] || [ -n "$SECRET_KEY_ALIAS" ] || [ -n "$SECRET_KEY_PASS" ]; then
+            MISSING=""
+            [ -z "$KEYSTORE_BASE64" ] && MISSING="${MISSING} KEYSTORE_BASE64"
+            [ -z "$SECRET_STORE_PASS" ] && MISSING="${MISSING} STORE_PASSWORD"
+            [ -z "$SECRET_KEY_ALIAS" ] && MISSING="${MISSING} KEY_ALIAS"
+            [ -z "$SECRET_KEY_PASS" ] && MISSING="${MISSING} KEY_PASSWORD"
+            echo "::error::Incomplete release keystore secrets. Missing:${MISSING}. Add all 4 secrets in Settings -> Secrets and variables -> Actions."
+            exit 1
           elif [ -n "$DEBUG_KEYSTORE_SECRET" ]; then
             echo "::warning::Release secrets not set; using DEBUG_KEYSTORE_BASE64 secret for consistent signing. Add KEYSTORE_BASE64 secrets before uploading AAB to Google Play."
-            echo "$DEBUG_KEYSTORE_SECRET" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
+            printf '%s' "$DEBUG_KEYSTORE_SECRET" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
             STORE_PASS="android"
             KEY_ALIAS="androiddebugkey"
             KEY_PASS="android"
-          elif [ -f "debug.keystore.base64" ]; then
-            echo "::warning::Release secrets not set; using repository debug.keystore.base64 so builds remain consistent without GitHub Secrets. Add KEYSTORE_BASE64 secrets before uploading AAB to Google Play."
-            base64 -d "debug.keystore.base64" > "${RUNNER_TEMP}/release-keystore.jks"
+          elif [ -s "debug.keystore.base64" ]; then
+            echo "::warning::Release secrets not set; using repository debug.keystore.base64 so builds remain consistent. Add KEYSTORE_BASE64 secrets before uploading AAB to Google Play."
+            tr -d '[:space:]' < "debug.keystore.base64" | base64 -d > "${RUNNER_TEMP}/release-keystore.jks"
             STORE_PASS="android"
             KEY_ALIAS="androiddebugkey"
             KEY_PASS="android"
           else
-            echo "::error::No keystore found (missing KEYSTORE_BASE64 secrets and debug.keystore.base64)."
+            echo "::error::No signing keystore found! To prevent 'App not installed' conflicts, CI will not generate a random keystore."
+            echo "::error::Fix: Add KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD (or DEBUG_KEYSTORE_BASE64) in GitHub Repo -> Settings -> Secrets and variables -> Actions, OR commit debug.keystore.base64 to the repo root."
             exit 1
           fi
 
           chmod 600 "${RUNNER_TEMP}/release-keystore.jks"
+
+          if ! keytool -list -keystore "${RUNNER_TEMP}/release-keystore.jks" -storepass "$STORE_PASS" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Failed to read keystore or alias '${KEY_ALIAS}'. Verify KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD."
+            exit 1
+          fi
 
           if keytool -list -keystore "${RUNNER_TEMP}/release-keystore.jks" -storepass "$STORE_PASS" -alias "upload" >/dev/null 2>&1; then
             cp "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/gradle-keystore.jks"

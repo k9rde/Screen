@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.model.AppLanguage
+import com.example.model.AuraAccentTheme
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.i18n.stringsFor
 
@@ -19,7 +20,14 @@ data class LiquidGlassTokens(
     val secondaryText: Color,
     val cardFillAlpha: Float,
     val borderTopAlpha: Float,
-    val borderBottomAlpha: Float
+    val borderBottomAlpha: Float,
+    val accentTheme: AuraAccentTheme = AuraAccentTheme.SKY_TEAL,
+    val accentPrimary: Color = LiquidGlassPalette.AccentSky,
+    val accentSecondary: Color = LiquidGlassPalette.AccentTeal,
+    val accentTertiary: Color = LiquidGlassPalette.OrbIndigo,
+    val canvasTop: Color = LiquidGlassPalette.DarkCanvasTop,
+    val canvasMid: Color = LiquidGlassPalette.DarkCanvasMid,
+    val canvasBottom: Color = LiquidGlassPalette.DarkCanvasBottom
 )
 
 val LocalLiquidGlass = staticCompositionLocalOf {
@@ -34,37 +42,51 @@ val LocalLiquidGlass = staticCompositionLocalOf {
     )
 }
 
-private val LiquidGlassColorScheme = darkColorScheme(
-    primary = LiquidGlassPalette.AccentSky,
-    onPrimary = LiquidGlassPalette.DarkOnCta,
-    secondary = LiquidGlassPalette.AccentTeal,
-    onSecondary = LiquidGlassPalette.DarkOnCta,
-    tertiary = LiquidGlassPalette.OrbElectricBlue,
-    background = LiquidGlassPalette.DarkCanvasTop,
-    surface = Color(0xFF0A1B2E),
-    onBackground = Color(0xFFF8FAFC),
-    onSurface = Color(0xFFF8FAFC),
-    error = LiquidGlassPalette.RecordRed
-)
-
 @Composable
 fun ScreenTheme(
     language: AppLanguage = AppLanguage.ARABIC,
     glassOpacity: Float = 0.20f,
     glassBlurBoost: Boolean = true,
+    accentTheme: AuraAccentTheme = AuraAccentTheme.SKY_TEAL,
     content: @Composable () -> Unit
 ) {
     val clampedOpacity = glassOpacity.coerceIn(0.04f, 0.90f)
     val t = ((clampedOpacity - 0.04f) / 0.86f).coerceIn(0f, 1f)
+    val primary = Color(accentTheme.primaryHex)
+    val secondary = Color(accentTheme.secondaryHex)
+    val tertiary = Color(accentTheme.tertiaryHex)
+    val canvasTop = Color(accentTheme.canvasTopHex)
+    val canvasMid = Color(accentTheme.canvasMidHex)
+    val canvasBottom = Color(accentTheme.canvasBottomHex)
+
     val tokens = LiquidGlassTokens(
         glassOpacity = clampedOpacity,
         glassBlurBoost = glassBlurBoost,
         primaryText = Color(0xFFF8FAFC),
         secondaryText = Color(0xFFB5CAE0),
         cardFillAlpha = clampedOpacity,
-        // Crystal-clear liquid glass catches sharper bright rims; dark frosted glass softens to satin
         borderTopAlpha = (0.68f - t * 0.42f).coerceIn(0.24f, 0.70f),
-        borderBottomAlpha = (0.26f - t * 0.16f).coerceIn(0.08f, 0.26f)
+        borderBottomAlpha = (0.26f - t * 0.16f).coerceIn(0.08f, 0.26f),
+        accentTheme = accentTheme,
+        accentPrimary = primary,
+        accentSecondary = secondary,
+        accentTertiary = tertiary,
+        canvasTop = canvasTop,
+        canvasMid = canvasMid,
+        canvasBottom = canvasBottom
+    )
+
+    val colorScheme = darkColorScheme(
+        primary = primary,
+        onPrimary = LiquidGlassPalette.DarkOnCta,
+        secondary = secondary,
+        onSecondary = LiquidGlassPalette.DarkOnCta,
+        tertiary = tertiary,
+        background = canvasTop,
+        surface = canvasMid,
+        onBackground = Color(0xFFF8FAFC),
+        onSurface = Color(0xFFF8FAFC),
+        error = LiquidGlassPalette.RecordRed
     )
 
     val layoutDirection = if (language == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -76,7 +98,7 @@ fun ScreenTheme(
         LocalAppStrings provides strings
     ) {
         MaterialTheme(
-            colorScheme = LiquidGlassColorScheme,
+            colorScheme = colorScheme,
             typography = ScreenTypography,
             content = content
         )

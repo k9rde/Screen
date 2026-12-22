@@ -63,9 +63,13 @@ import com.example.ui.components.AmbientAuroraBackground
 import com.example.ui.components.CelebrationParticlesOverlay
 import com.example.ui.components.DeleteConfirmationDialog
 import com.example.ui.components.GlassBottomNavigationBar
+import com.example.ui.components.GlassVideoTrimmerDialog
+import com.example.ui.components.GyroShimmerHost
 import com.example.ui.components.InAppCursorHost
 import com.example.ui.components.InAppUpdateModalOverlay
 import com.example.ui.components.InAppVideoPlayerSheet
+import com.example.ui.components.OrbitalLiquidCountdownOverlay
+import com.example.ui.components.PostRecordSummarySheet
 import com.example.ui.components.PrivacyPolicySheet
 import com.example.ui.components.ProUnlockedComparisonSheet
 import com.example.ui.i18n.stringsFor
@@ -107,16 +111,22 @@ class MainActivity : ComponentActivity() {
             val celebrationMsg by viewModel.celebrationMessage.collectAsStateWithLifecycle()
             val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+            val liveAudioLevel by viewModel.liveAudioLevel.collectAsStateWithLifecycle()
+            val activeBookmarks by viewModel.activeBookmarks.collectAsStateWithLifecycle()
+            val videoBookmarks by viewModel.videoBookmarks.collectAsStateWithLifecycle()
+            val postRecordVideo by viewModel.postRecordVideo.collectAsStateWithLifecycle()
+            val isTrimBusy by viewModel.isTrimBusy.collectAsStateWithLifecycle()
 
             val strings = remember(settings.language) { stringsFor(settings.language) }
 
             var showProSheet by remember { mutableStateOf(false) }
             var showPrivacySheet by remember { mutableStateOf(false) }
             var activePlayerVideo by remember { mutableStateOf<RecordedVideo?>(null) }
+            var activeTrimVideo by remember { mutableStateOf<RecordedVideo?>(null) }
             var pendingPlayerDeleteVideo by remember { mutableStateOf<RecordedVideo?>(null) }
             var showMicRationaleDialog by remember { mutableStateOf(false) }
             var showOverlayRationaleDialog by remember { mutableStateOf(false) }
-            var pendingEnableCursorAfterOverlay by remember { mutableStateOf(false) }
+            var pendingOverlayFeature by remember { mutableStateOf<String?>(null) }
             var pendingIsReplayMode by remember { mutableStateOf(false) }
 
             val snackbarHostState = remember { SnackbarHostState() }
@@ -144,9 +154,13 @@ class MainActivity : ComponentActivity() {
                         viewModel.refreshPermissionsAndHardwareState()
                         viewModel.recheckInstallPermissionIfNeeded()
                         viewModel.refreshVideos(showShimmer = false)
-                        if (pendingEnableCursorAfterOverlay && Settings.canDrawOverlays(this@MainActivity)) {
-                            pendingEnableCursorAfterOverlay = false
-                            viewModel.setShowMouseCursor(true)
+                        if (pendingOverlayFeature != null && Settings.canDrawOverlays(this@MainActivity)) {
+                            when (pendingOverlayFeature) {
+                                "cursor" -> viewModel.setShowMouseCursor(true)
+                                "pill" -> viewModel.setFloatingPillEnabled(true)
+                                "ink" -> viewModel.setFadeInkEnabled(true)
+                            }
+                            pendingOverlayFeature = null
                         }
                     }
                 }
@@ -181,26 +195,39 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Overlay Permission Launcher for Floating Mouse Cursor
+            // Overlay Permission Launcher for Floating Mouse Cursor, Liquid Pill & Fade-Out Ink
             val overlayPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
             ) {
                 viewModel.refreshPermissionsAndHardwareState()
                 if (Settings.canDrawOverlays(this)) {
-                    pendingEnableCursorAfterOverlay = false
-                    viewModel.setShowMouseCursor(true)
+                    when (pendingOverlayFeature) {
+                        "cursor" -> viewModel.setShowMouseCursor(true)
+                        "pill" -> viewModel.setFloatingPillEnabled(true)
+                        "ink" -> viewModel.setFadeInkEnabled(true)
+                    }
+                    pendingOverlayFeature = null
                 }
             }
 
-            fun handleToggleMouseCursor(enabled: Boolean) {
+            fun requestOverlayForFeature(feature: String, enabled: Boolean) {
                 if (!enabled) {
-                    pendingEnableCursorAfterOverlay = false
-                    viewModel.setShowMouseCursor(false)
+                    if (pendingOverlayFeature == feature) pendingOverlayFeature = null
+                    when (feature) {
+                        "cursor" -> viewModel.setShowMouseCursor(false)
+                        "pill" -> viewModel.setFloatingPillEnabled(false)
+                        "ink" -> viewModel.setFadeInkEnabled(false)
+                    }
                     return
                 }
                 if (Settings.canDrawOverlays(this)) {
-                    viewModel.setShowMouseCursor(true)
+                    when (feature) {
+                        "cursor" -> viewModel.setShowMouseCursor(true)
+                        "pill" -> viewModel.setFloatingPillEnabled(true)
+                        "ink" -> viewModel.setFadeInkEnabled(true)
+                    }
                 } else {
+                    pendingOverlayFeature = feature
                     showOverlayRationaleDialog = true
                 }
             }
@@ -308,14 +335,16 @@ class MainActivity : ComponentActivity() {
             ScreenTheme(
                 language = settings.language,
                 glassOpacity = settings.glassOpacity,
-                glassBlurBoost = settings.glassBlurBoost
+                glassBlurBoost = settings.glassBlurBoost,
+                accentTheme = settings.accentTheme
             ) {
-                AmbientAuroraBackground {
-                    InAppCursorHost(
-                        enabled = settings.showMouseCursor,
-                        style = settings.cursorStyle,
-                        sizeOption = settings.cursorSize
-                    ) {
+                GyroShimmerHost(enabled = settings.gyroShimmerEnabled) {
+                    AmbientAuroraBackground {
+                        InAppCursorHost(
+                            enabled = settings.showMouseCursor,
+                            style = settings.cursorStyle,
+                            sizeOption = settings.cursorSize
+                        ) {
                         when (selectedMainTab) {
                             MainTab.VIDEOS -> VideosScreen(
                                 settings = settings,
@@ -350,7 +379,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRenameVideo = viewModel::renameVideo,
                                 onDeleteVideo = viewModel::deleteVideo,
-                                onClearError = viewModel::clearRecordingError
+                                onClearError = viewModel::clearRecordingError,
+                                activeBookmarkCount = activeBookmarks.size,
+                                onAddBookmark = viewModel::addLiveBookmark
                             )
 
                             MainTab.SETTINGS -> SettingsScreen(
@@ -385,7 +416,7 @@ class MainActivity : ComponentActivity() {
                                 onSetCountdownEnabled = viewModel::setCountdownEnabled,
                                 onSetCountdown = viewModel::setCountdown,
                                 onSetKeepRecordingScreenOff = viewModel::setKeepRecordingScreenOff,
-                                onToggleShowMouseCursor = { enabled -> handleToggleMouseCursor(enabled) },
+                                onToggleShowMouseCursor = { enabled -> requestOverlayForFeature("cursor", enabled) },
                                 onSetCursorStyle = viewModel::setCursorStyle,
                                 onSetCursorSize = viewModel::setCursorSize,
                                 onSetStoragePreset = viewModel::setStoragePreset,
@@ -409,7 +440,16 @@ class MainActivity : ComponentActivity() {
                                 onSetSoundFx = viewModel::setSoundFxEnabled,
                                 onSetHaptics = viewModel::setHapticsEnabled,
                                 onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
-                                onSetSingleAppChoice = viewModel::setSingleAppCaptureChoice
+                                onSetSingleAppChoice = viewModel::setSingleAppCaptureChoice,
+                                onToggleFloatingPill = { enabled -> requestOverlayForFeature("pill", enabled) },
+                                onToggleFadeInk = { enabled -> requestOverlayForFeature("ink", enabled) },
+                                onSetLiveBookmarks = viewModel::setLiveBookmarksEnabled,
+                                onSetInAppTrimmer = viewModel::setInAppTrimmerEnabled,
+                                onSetPostRecordSheet = viewModel::setPostRecordSheetEnabled,
+                                onSetAccentTheme = viewModel::setAccentTheme,
+                                onSetOrbitalCountdown = viewModel::setOrbitalCountdownEnabled,
+                                onSetLiveAudioRing = viewModel::setLiveAudioRingEnabled,
+                                onSetGyroShimmer = viewModel::setGyroShimmerEnabled
                             )
                         }
 
@@ -426,7 +466,15 @@ class MainActivity : ComponentActivity() {
                                     else -> Unit
                                 }
                             },
+                            audioLevel = liveAudioLevel,
+                            audioRingEnabled = settings.liveAudioRingEnabled,
                             modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+
+                        // Full-screen Orbital Liquid Countdown Overlay (3 → 2 → 1)
+                        OrbitalLiquidCountdownOverlay(
+                            remainingSeconds = (status as? RecordingStatus.Countdown)?.remainingSeconds,
+                            enabled = settings.orbitalCountdownEnabled
                         )
 
                         // Snackbar Toast Host
@@ -452,13 +500,61 @@ class MainActivity : ComponentActivity() {
                             onDismiss = viewModel::dismissCelebration
                         )
 
+                        // Smart Post-Record Summary Sheet
+                        PostRecordSummarySheet(
+                            video = postRecordVideo,
+                            bookmarkCount = postRecordVideo?.let { videoBookmarks[it.displayName].orEmpty().size } ?: 0,
+                            trimEnabled = settings.inAppTrimmerEnabled,
+                            onLoadThumbnail = { uri -> viewModel.loadThumbnail(uri) },
+                            onPlay = { video ->
+                                viewModel.dismissPostRecordSheet()
+                                activePlayerVideo = video
+                            },
+                            onShare = { video ->
+                                viewModel.dismissPostRecordSheet()
+                                startActivity(viewModel.createShareIntent(video))
+                            },
+                            onTrim = { video ->
+                                viewModel.dismissPostRecordSheet()
+                                activeTrimVideo = video
+                            },
+                            onDelete = { video ->
+                                pendingPlayerDeleteVideo = video
+                                viewModel.dismissPostRecordSheet()
+                            },
+                            onDismiss = viewModel::dismissPostRecordSheet
+                        )
+
                         // Video Player Modal
                         activePlayerVideo?.let { video ->
                             InAppVideoPlayerSheet(
                                 video = video,
+                                bookmarksMs = videoBookmarks[video.displayName].orEmpty(),
+                                trimEnabled = settings.inAppTrimmerEnabled,
                                 onDismiss = { activePlayerVideo = null },
                                 onShare = { startActivity(viewModel.createShareIntent(video)) },
+                                onTrim = {
+                                    activeTrimVideo = video
+                                    activePlayerVideo = null
+                                },
+                                onSnapshot = { pos -> viewModel.saveVideoSnapshot(video, pos) },
                                 onRequestDelete = { pendingPlayerDeleteVideo = video }
+                            )
+                        }
+
+                        // Native Glass Video Trimmer & Frame Snapshot Dialog
+                        activeTrimVideo?.let { trimTarget ->
+                            GlassVideoTrimmerDialog(
+                                video = trimTarget,
+                                bookmarksMs = videoBookmarks[trimTarget.displayName].orEmpty(),
+                                isBusy = isTrimBusy,
+                                onDismiss = { activeTrimVideo = null },
+                                onSaveTrim = { startMs, endMs ->
+                                    viewModel.trimVideo(trimTarget, startMs, endMs) {
+                                        activeTrimVideo = null
+                                    }
+                                },
+                                onSaveSnapshot = { pos -> viewModel.saveVideoSnapshot(trimTarget, pos) }
                             )
                         }
 
@@ -503,17 +599,29 @@ class MainActivity : ComponentActivity() {
                             }
                         )
 
-                        // Overlay Permission Rationale for Floating Mouse Cursor
+                        // Overlay Permission Rationale for Floating Cursor / Liquid Pill / Fade-Out Ink
                         if (showOverlayRationaleDialog) {
+                            val isCursorRequest = pendingOverlayFeature == "cursor"
                             AlertDialog(
-                                onDismissRequest = { showOverlayRationaleDialog = false },
-                                title = { Text(strings.cursorOverlayDialogTitle, fontWeight = FontWeight.Bold) },
-                                text = { Text(strings.cursorOverlayDialogBody) },
+                                onDismissRequest = {
+                                    showOverlayRationaleDialog = false
+                                    pendingOverlayFeature = null
+                                },
+                                title = {
+                                    Text(
+                                        if (isCursorRequest) strings.cursorOverlayDialogTitle else strings.overlayFeatureDialogTitle,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        if (isCursorRequest) strings.cursorOverlayDialogBody else strings.overlayFeatureDialogBody
+                                    )
+                                },
                                 confirmButton = {
                                     TextButton(
                                         onClick = {
                                             showOverlayRationaleDialog = false
-                                            pendingEnableCursorAfterOverlay = true
                                             val overlayIntent = Intent(
                                                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                                 Uri.parse("package:$packageName")
@@ -523,7 +631,12 @@ class MainActivity : ComponentActivity() {
                                     ) { Text(strings.grantOverlayAction, fontWeight = FontWeight.Bold) }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { showOverlayRationaleDialog = false }) { Text(strings.later) }
+                                    TextButton(
+                                        onClick = {
+                                            showOverlayRationaleDialog = false
+                                            pendingOverlayFeature = null
+                                        }
+                                    ) { Text(strings.later) }
                                 }
                             )
                         }
@@ -552,6 +665,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
                 }
             }
         }

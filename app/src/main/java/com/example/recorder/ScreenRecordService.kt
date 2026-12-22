@@ -74,6 +74,9 @@ class ScreenRecordService : Service() {
         const val ACTION_SAVE_CLIP = "com.example.recorder.ACTION_SAVE_CLIP"
         const val ACTION_STOP_REPLAY = "com.example.recorder.ACTION_STOP_REPLAY"
         const val ACTION_REFRESH_CURSOR = "com.example.recorder.ACTION_REFRESH_CURSOR"
+        const val ACTION_REFRESH_OVERLAYS = "com.example.recorder.ACTION_REFRESH_OVERLAYS"
+        const val ACTION_ADD_BOOKMARK = "com.example.recorder.ACTION_ADD_BOOKMARK"
+        const val ACTION_TOGGLE_INK = "com.example.recorder.ACTION_TOGGLE_INK"
 
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_RESULT_DATA = "extra_result_data"
@@ -95,6 +98,7 @@ class ScreenRecordService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var cursorOverlayController: CursorOverlayController? = null
+    private var floatingControlsOverlay: FloatingControlsOverlay? = null
     private var screenReceiverRegistered = false
     @Volatile private var isScreenCurrentlyOff = false
 
@@ -165,6 +169,18 @@ class ScreenRecordService : Service() {
         super.onCreate()
         createNotificationChannel()
         cursorOverlayController = CursorOverlayController(this)
+        floatingControlsOverlay = FloatingControlsOverlay(
+            context = this,
+            onPauseResume = { if (isPaused) resumeRecording() else pauseRecording() },
+            onStop = {
+                serviceScope.launch {
+                    if (isReplaySession) stopReplayInternal() else stopRecordingInternal()
+                }
+            },
+            onSaveClip = { serviceScope.launch { saveInstantReplayClip() } },
+            onBookmark = { addLiveBookmark() },
+            onToggleInk = { toggleFadeInkOverlay() }
+        )
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -178,7 +194,9 @@ class ScreenRecordService : Service() {
             ACTION_START_REPLAY -> handleStartReplay(intent)
             ACTION_SAVE_CLIP -> serviceScope.launch { saveInstantReplayClip() }
             ACTION_STOP_REPLAY -> serviceScope.launch { stopReplayInternal() }
-            ACTION_REFRESH_CURSOR -> refreshCursorOverlayFromSettings()
+            ACTION_REFRESH_CURSOR, ACTION_REFRESH_OVERLAYS -> refreshCursorOverlayFromSettings()
+            ACTION_ADD_BOOKMARK -> addLiveBookmark()
+            ACTION_TOGGLE_INK -> toggleFadeInkOverlay()
         }
         return START_NOT_STICKY
     }
@@ -282,11 +300,13 @@ class ScreenRecordService : Service() {
             isPaused = false
             elapsedMs = 0L
             lastTickMs = System.currentTimeMillis()
+            ScreenRecordStateHolder.clearActiveBookmarks()
             if (settings.keepRecordingScreenOff) {
                 acquireRecordingWakeLock()
             }
             registerScreenPowerReceiver()
             updateCursorOverlay(settings)
+            updateFloatingControlsOverlay(settings, replayMode = false)
             requestTileRefresh()
             startTimerLoop()
         }.onFailure { err ->
@@ -337,6 +357,11 @@ class ScreenRecordService : Service() {
                 ScreenRecordStateHolder.updateStatus(
                     RecordingStatus.Recording(elapsedMs, isPaused, estimateCurrentBytes())
                 )
+                floatingControlsOverlay?.updatePillState(
+                    elapsedMs = elapsedMs,
+                    isPaused = isPaused,
+                    bookmarkCount = ScreenRecordStateHolder.activeBookmarks.value.size
+                )
                 delay(250L)
             }
         }
@@ -383,15 +408,23 @@ class ScreenRecordService : Service() {
             }
         }
 
+        val capturedBookmarks = ScreenRecordStateHolder.activeBookmarks.value
         ScreenRecordStateHolder.updateStatus(RecordingStatus.Idle)
         if (savedOk) {
             ScreenRecordStateHolder.emitSaved(
-                RecordingSavedEvent(isClip = false, fileName = savedName, durationMs = finalDuration)
+                RecordingSavedEvent(
+                    isClip = false,
+                    fileName = savedName,
+                    durationMs = finalDuration,
+                    bookmarksMs = capturedBookmarks
+                )
             )
         }
+        ScreenRecordStateHolder.clearActiveBookmarks()
         releaseRecordingWakeLock()
         unregisterScreenPowerReceiver()
         cursorOverlayController?.hide()
+        floatingControlsOverlay?.hidePill()
         requestTileRefresh()
         stopForegroundCompat()
         stopSelf()
@@ -433,6 +466,7 @@ class ScreenRecordService : Service() {
                 }
                 registerScreenPowerReceiver()
                 updateCursorOverlay(activeSettings)
+                updateFloatingControlsOverlay(activeSettings, replayMode = true)
                 requestTileRefresh()
 
                 val replayDir = File(cacheDir, "replay_buffer").apply { mkdirs() }
@@ -622,6 +656,7 @@ class ScreenRecordService : Service() {
         releaseRecordingWakeLock()
         unregisterScreenPowerReceiver()
         cursorOverlayController?.hide()
+        floatingControlsOverlay?.hidePill()
         requestTileRefresh()
         stopForegroundCompat()
         stopSelf()
@@ -853,6 +888,7 @@ class ScreenRecordService : Service() {
             activeSettings = SettingsRepository(applicationContext).settingsFlow.first()
             if (isRecordingSession || isReplaySession) {
                 updateCursorOverlay(activeSettings)
+                updateFloatingControlsOverlay(activeSettings, replayMode = isReplaySession)
             }
         }
     }
@@ -865,6 +901,38 @@ class ScreenRecordService : Service() {
         }
     }
 
+    private fun updateFloatingControlsOverlay(settings: RecorderSettings, replayMode: Boolean) {
+        val canDraw = android.provider.Settings.canDrawOverlays(this)
+        if (settings.floatingPillEnabled && canDraw) {
+            floatingControlsOverlay?.showPill(
+                replayMode = replayMode,
+                accentColorInt = settings.accentTheme.primaryHex.toInt(),
+                showBookmarks = settings.liveBookmarksEnabled,
+                showInk = settings.fadeInkEnabled
+            )
+        } else {
+            floatingControlsOverlay?.hidePill()
+        }
+        if (!settings.fadeInkEnabled) {
+            ScreenRecordStateHolder.setInkModeActive(false)
+            floatingControlsOverlay?.setInkLayerVisible(false, settings.accentTheme.primaryHex.toInt())
+        }
+    }
+
+    private fun addLiveBookmark() {
+        if (!isRecordingSession || !activeSettings.liveBookmarksEnabled) return
+        val updated = ScreenRecordStateHolder.addActiveBookmark(elapsedMs)
+        floatingControlsOverlay?.updatePillState(elapsedMs, isPaused, updated.size)
+    }
+
+    private fun toggleFadeInkOverlay() {
+        if (!activeSettings.fadeInkEnabled) return
+        if (!android.provider.Settings.canDrawOverlays(this)) return
+        val next = !ScreenRecordStateHolder.inkModeActive.value
+        ScreenRecordStateHolder.setInkModeActive(next)
+        floatingControlsOverlay?.setInkLayerVisible(next, activeSettings.accentTheme.primaryHex.toInt())
+    }
+
     private fun cleanupResources() {
         isRecordingSession = false
         isReplaySession = false
@@ -873,6 +941,7 @@ class ScreenRecordService : Service() {
         releaseRecordingWakeLock()
         unregisterScreenPowerReceiver()
         cursorOverlayController?.hide()
+        floatingControlsOverlay?.hidePill()
         runCatching { virtualDisplay?.surface = null }
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null

@@ -80,6 +80,7 @@ class InternalAudioMediaCodecRecorder(
 
     private var pauseStartNs = 0L
     @Volatile private var totalPausedNs = 0L
+    private var lastLevelEmitMs = 0L
 
     @SuppressLint("MissingPermission")
     fun prepareAndStart(): Surface {
@@ -312,11 +313,21 @@ class InternalAudioMediaCodecRecorder(
 
             val count = maxOf(internalRead, micRead, shortsPerRead)
             val bb = ByteBuffer.wrap(mixedBytes).order(ByteOrder.LITTLE_ENDIAN)
+            var sumSq = 0.0
             for (i in 0 until shortsPerRead) {
                 val s1 = if (i < internalRead) internalBuf[i].toInt() else 0
                 val s2 = if (i < micRead) micBuf[i].toInt() else 0
                 val mixed = (s1 + s2).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 bb.putShort(mixed)
+                val norm = mixed / 32768.0
+                sumSq += norm * norm
+            }
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastLevelEmitMs >= 55L) {
+                lastLevelEmitMs = nowMs
+                val rms = kotlin.math.sqrt(sumSq / shortsPerRead.coerceAtLeast(1)).toFloat()
+                val boosted = (rms * 3.8f).coerceIn(0f, 1f)
+                ScreenRecordStateHolder.updateAudioLevel(boosted)
             }
 
             val inIndex = runCatching { codec.dequeueInputBuffer(10_000L) }.getOrDefault(-1)
@@ -335,6 +346,7 @@ class InternalAudioMediaCodecRecorder(
                 }
             }
         }
+        ScreenRecordStateHolder.updateAudioLevel(0f)
 
         val eosIndex = runCatching { codec.dequeueInputBuffer(25_000L) }.getOrDefault(-1)
         if (eosIndex >= 0) {

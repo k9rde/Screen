@@ -31,8 +31,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Download
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -807,12 +812,17 @@ fun PrivacyPolicySheet(onDismiss: () -> Unit) {
 @Composable
 fun InAppVideoPlayerSheet(
     video: RecordedVideo,
+    bookmarksMs: List<Long> = emptyList(),
+    trimEnabled: Boolean = true,
     onDismiss: () -> Unit,
     onShare: () -> Unit,
+    onTrim: () -> Unit = {},
+    onSnapshot: (Long) -> Unit = {},
     onRequestDelete: () -> Unit
 ) {
     val glass = LocalLiquidGlass.current
     val strings = LocalAppStrings.current
+    var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -882,7 +892,7 @@ fun InAppVideoPlayerSheet(
                         .aspectRatio(16f / 10f)
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color.Black)
-                        .border(1.dp, LiquidGlassPalette.AccentSky.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                        .border(1.dp, glass.accentPrimary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
                 ) {
                     AndroidView(
                         factory = { ctx ->
@@ -895,13 +905,74 @@ fun InAppVideoPlayerSheet(
                                     mp.isLooping = false
                                     start()
                                 }
+                                videoViewRef = this
                             }
                         },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                if (bookmarksMs.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bookmark,
+                            contentDescription = null,
+                            tint = LiquidGlassPalette.ProGoldStart,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        bookmarksMs.forEach { bm ->
+                            LiquidGlassPill(
+                                selected = true,
+                                accentColor = LiquidGlassPalette.ProGoldStart,
+                                onClick = { videoViewRef?.seekTo(bm.toInt()) },
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                BidiLtrText(
+                                    text = formatMs(bm),
+                                    color = LiquidGlassPalette.ProGoldStart,
+                                    style = TabularNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (trimEnabled) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onTrim,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCut, contentDescription = null, tint = glass.accentSecondary, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.trimAction, color = glass.primaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { onSnapshot(videoViewRef?.currentPosition?.toLong() ?: 0L) },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = glass.accentPrimary, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.snapshotAction, color = glass.primaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)

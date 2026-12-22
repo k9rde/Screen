@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppLanguage
+import com.example.model.AuraAccentTheme
 import com.example.model.AudioBitrateOption
 import com.example.model.AudioCaptureMode
 import com.example.model.AudioChannelsOption
@@ -27,6 +28,8 @@ import com.example.model.VideoPreset
 import com.example.model.VideoResolution
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.recorderDataStore: DataStore<Preferences> by preferencesDataStore(name = "screen_recorder_prefs")
 
@@ -78,6 +81,22 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val SINGLE_APP_CHOICE = booleanPreferencesKey("single_app_choice")
+
+        // Exclusive Features
+        val FLOATING_PILL = booleanPreferencesKey("floating_pill_enabled")
+        val FADE_INK = booleanPreferencesKey("fade_ink_enabled")
+        val LIVE_BOOKMARKS = booleanPreferencesKey("live_bookmarks_enabled")
+        val IN_APP_TRIMMER = booleanPreferencesKey("in_app_trimmer_enabled")
+        val POST_RECORD_SHEET = booleanPreferencesKey("post_record_sheet_enabled")
+
+        // Aura Theme & 120Hz Signature Animations
+        val ACCENT_THEME = stringPreferencesKey("accent_theme")
+        val ORBITAL_COUNTDOWN = booleanPreferencesKey("orbital_countdown_enabled")
+        val LIVE_AUDIO_RING = booleanPreferencesKey("live_audio_ring_enabled")
+        val GYRO_SHIMMER = booleanPreferencesKey("gyro_shimmer_enabled")
+
+        // Video Bookmarks Map (JSON)
+        val VIDEO_BOOKMARKS = stringPreferencesKey("video_bookmarks_json")
     }
 
     val settingsFlow: Flow<RecorderSettings> = context.recorderDataStore.data.map { prefs ->
@@ -126,8 +145,23 @@ class SettingsRepository(private val context: Context) {
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
-            singleAppCaptureChoice = prefs[Keys.SINGLE_APP_CHOICE] ?: true
+            singleAppCaptureChoice = prefs[Keys.SINGLE_APP_CHOICE] ?: true,
+
+            floatingPillEnabled = prefs[Keys.FLOATING_PILL] ?: true,
+            fadeInkEnabled = prefs[Keys.FADE_INK] ?: false,
+            liveBookmarksEnabled = prefs[Keys.LIVE_BOOKMARKS] ?: true,
+            inAppTrimmerEnabled = prefs[Keys.IN_APP_TRIMMER] ?: true,
+            postRecordSheetEnabled = prefs[Keys.POST_RECORD_SHEET] ?: true,
+
+            accentTheme = enumOrDefault(prefs[Keys.ACCENT_THEME], AuraAccentTheme.SKY_TEAL),
+            orbitalCountdownEnabled = prefs[Keys.ORBITAL_COUNTDOWN] ?: true,
+            liveAudioRingEnabled = prefs[Keys.LIVE_AUDIO_RING] ?: true,
+            gyroShimmerEnabled = prefs[Keys.GYRO_SHIMMER] ?: true
         )
+    }
+
+    val bookmarksFlow: Flow<Map<String, List<Long>>> = context.recorderDataStore.data.map { prefs ->
+        decodeBookmarks(prefs[Keys.VIDEO_BOOKMARKS])
     }
 
     suspend fun updateLanguage(language: AppLanguage) = editKey(Keys.LANGUAGE, language.name)
@@ -233,8 +267,57 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateKeepScreenOn(enabled: Boolean) = editKey(Keys.KEEP_SCREEN_ON, enabled)
     suspend fun updateSingleAppChoice(enabled: Boolean) = editKey(Keys.SINGLE_APP_CHOICE, enabled)
 
+    suspend fun updateFloatingPillEnabled(enabled: Boolean) = editKey(Keys.FLOATING_PILL, enabled)
+    suspend fun updateFadeInkEnabled(enabled: Boolean) = editKey(Keys.FADE_INK, enabled)
+    suspend fun updateLiveBookmarksEnabled(enabled: Boolean) = editKey(Keys.LIVE_BOOKMARKS, enabled)
+    suspend fun updateInAppTrimmerEnabled(enabled: Boolean) = editKey(Keys.IN_APP_TRIMMER, enabled)
+    suspend fun updatePostRecordSheetEnabled(enabled: Boolean) = editKey(Keys.POST_RECORD_SHEET, enabled)
+
+    suspend fun updateAccentTheme(theme: AuraAccentTheme) = editKey(Keys.ACCENT_THEME, theme.name)
+    suspend fun updateOrbitalCountdownEnabled(enabled: Boolean) = editKey(Keys.ORBITAL_COUNTDOWN, enabled)
+    suspend fun updateLiveAudioRingEnabled(enabled: Boolean) = editKey(Keys.LIVE_AUDIO_RING, enabled)
+    suspend fun updateGyroShimmerEnabled(enabled: Boolean) = editKey(Keys.GYRO_SHIMMER, enabled)
+
+    suspend fun saveBookmarksForVideo(fileName: String, timestampsMs: List<Long>) {
+        if (fileName.isBlank() || timestampsMs.isEmpty()) return
+        context.recorderDataStore.edit { prefs ->
+            val map = decodeBookmarks(prefs[Keys.VIDEO_BOOKMARKS]).toMutableMap()
+            map[fileName] = timestampsMs.distinct().sorted()
+            prefs[Keys.VIDEO_BOOKMARKS] = encodeBookmarks(map)
+        }
+    }
+
     suspend fun resetDefaults() {
         context.recorderDataStore.edit { it.clear() }
+    }
+
+    private fun decodeBookmarks(raw: String?): Map<String, List<Long>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<String, List<Long>>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val arr = obj.optJSONArray(k) ?: continue
+                val list = mutableListOf<Long>()
+                for (i in 0 until arr.length()) {
+                    list.add(arr.optLong(i))
+                }
+                if (list.isNotEmpty()) result[k] = list
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun encodeBookmarks(map: Map<String, List<Long>>): String {
+        val obj = JSONObject()
+        map.entries.take(200).forEach { (k, list) ->
+            val arr = JSONArray()
+            list.forEach { arr.put(it) }
+            obj.put(k, arr)
+        }
+        return obj.toString()
     }
 
     private suspend fun <T> editKey(key: Preferences.Key<T>, value: T) {

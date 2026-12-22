@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,17 +19,22 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Cached
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
@@ -39,12 +46,15 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -71,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
+import com.example.model.AuraAccentTheme
 import com.example.model.AudioBitrateOption
 import com.example.model.AudioCaptureMode
 import com.example.model.AudioChannelsOption
@@ -171,7 +182,16 @@ fun SettingsScreen(
     onSetSoundFx: (Boolean) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetAutoCheckUpdates: (Boolean) -> Unit,
-    onSetSingleAppChoice: (Boolean) -> Unit
+    onSetSingleAppChoice: (Boolean) -> Unit,
+    onToggleFloatingPill: (Boolean) -> Unit,
+    onToggleFadeInk: (Boolean) -> Unit,
+    onSetLiveBookmarks: (Boolean) -> Unit,
+    onSetInAppTrimmer: (Boolean) -> Unit,
+    onSetPostRecordSheet: (Boolean) -> Unit,
+    onSetAccentTheme: (AuraAccentTheme) -> Unit,
+    onSetOrbitalCountdown: (Boolean) -> Unit,
+    onSetLiveAudioRing: (Boolean) -> Unit,
+    onSetGyroShimmer: (Boolean) -> Unit
 ) {
     val glass = LocalLiquidGlass.current
     val strings = LocalAppStrings.current
@@ -432,6 +452,165 @@ fun SettingsScreen(
                                 checked = settings.highRefreshRateUi,
                                 onCheckedChange = onSetHighRefreshRateUi,
                                 testTag = "high_refresh_rate_switch"
+                            )
+                            SettingsDivider()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    GlassIconBadge(icon = Icons.Rounded.Palette, tint = glass.accentPrimary)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = strings.accentThemeTitle,
+                                            color = glass.primaryText,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = settings.accentTheme.label(lang),
+                                            color = glass.accentPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AuraAccentTheme.entries.forEach { themeOption ->
+                                        val isSelected = settings.accentTheme == themeOption
+                                        val primary = Color(themeOption.primaryHex)
+                                        val secondary = Color(themeOption.secondaryHex)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clip(CircleShape)
+                                                .clickable { onSetAccentTheme(themeOption) }
+                                                .testTag("aura_theme_${themeOption.name.lowercase()}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(if (isSelected) 38.dp else 32.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        androidx.compose.ui.graphics.Brush.linearGradient(
+                                                            listOf(primary, secondary)
+                                                        )
+                                                    )
+                                                    .border(
+                                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.35f),
+                                                        shape = CircleShape
+                                                    )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                iconTint = glass.accentPrimary,
+                                title = strings.orbitalCountdownTitle,
+                                subtitle = strings.orbitalCountdownSubtitle,
+                                checked = settings.orbitalCountdownEnabled,
+                                onCheckedChange = onSetOrbitalCountdown,
+                                testTag = "orbital_countdown_switch"
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.GraphicEq,
+                                iconTint = glass.accentSecondary,
+                                title = strings.liveAudioRingTitle,
+                                subtitle = strings.liveAudioRingSubtitle,
+                                checked = settings.liveAudioRingEnabled,
+                                onCheckedChange = onSetLiveAudioRing,
+                                testTag = "live_audio_ring_switch"
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.BlurOn,
+                                iconTint = glass.accentTertiary,
+                                title = strings.gyroShimmerTitle,
+                                subtitle = strings.gyroShimmerSubtitle,
+                                checked = settings.gyroShimmerEnabled,
+                                onCheckedChange = onSetGyroShimmer,
+                                testTag = "gyro_shimmer_switch"
+                            )
+                        }
+                    }
+
+                    // 3b. Exclusive Smart Features (All individually toggleable ON/OFF)
+                    item {
+                        SettingsSectionTitle(strings.sectionExclusive)
+                        SettingsGroupCard {
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.PictureInPictureAlt,
+                                iconTint = glass.accentPrimary,
+                                title = strings.floatingPillTitle,
+                                subtitle = if (!hasOverlayPermission) {
+                                    "${strings.floatingPillSubtitle} (${strings.cursorPermissionNeeded})"
+                                } else {
+                                    strings.floatingPillSubtitle
+                                },
+                                checked = settings.floatingPillEnabled,
+                                onCheckedChange = onToggleFloatingPill,
+                                testTag = "floating_pill_switch"
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.Draw,
+                                iconTint = LiquidGlassPalette.ProGoldStart,
+                                title = strings.fadeInkTitle,
+                                subtitle = if (!hasOverlayPermission) {
+                                    "${strings.fadeInkSubtitle} (${strings.cursorPermissionNeeded})"
+                                } else {
+                                    strings.fadeInkSubtitle
+                                },
+                                checked = settings.fadeInkEnabled,
+                                onCheckedChange = onToggleFadeInk,
+                                testTag = "fade_ink_switch"
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.Bookmark,
+                                iconTint = LiquidGlassPalette.ProGoldStart,
+                                title = strings.liveBookmarksTitle,
+                                subtitle = strings.liveBookmarksSubtitle,
+                                checked = settings.liveBookmarksEnabled,
+                                onCheckedChange = onSetLiveBookmarks,
+                                testTag = "live_bookmarks_switch"
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.ContentCut,
+                                iconTint = glass.accentSecondary,
+                                title = strings.inAppTrimmerTitle,
+                                subtitle = strings.inAppTrimmerSubtitle,
+                                checked = settings.inAppTrimmerEnabled,
+                                onCheckedChange = onSetInAppTrimmer,
+                                testTag = "in_app_trimmer_switch"
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.SmartDisplay,
+                                iconTint = glass.accentPrimary,
+                                title = strings.postRecordToggleTitle,
+                                subtitle = strings.postRecordToggleSubtitle,
+                                checked = settings.postRecordSheetEnabled,
+                                onCheckedChange = onSetPostRecordSheet,
+                                testTag = "post_record_sheet_switch"
                             )
                         }
                     }

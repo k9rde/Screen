@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
@@ -128,7 +129,9 @@ fun VideosScreen(
     onShareVideo: (RecordedVideo) -> Unit,
     onRenameVideo: (RecordedVideo, String) -> Unit,
     onDeleteVideo: (RecordedVideo) -> Unit,
-    onClearError: () -> Unit
+    onClearError: () -> Unit,
+    activeBookmarkCount: Int = 0,
+    onAddBookmark: () -> Unit = {}
 ) {
     val glass = LocalLiquidGlass.current
     val strings = LocalAppStrings.current
@@ -269,6 +272,9 @@ fun VideosScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     ActiveSessionHud(
                         status = status,
+                        liveBookmarksEnabled = settings.liveBookmarksEnabled,
+                        bookmarkCount = activeBookmarkCount,
+                        onAddBookmark = onAddBookmark,
                         onPauseResume = onPauseResumeRecord,
                         onStopRecord = onStopRecord,
                         onSaveClip = onSaveInstantClip,
@@ -574,6 +580,9 @@ private fun SpecMiniChip(
 @Composable
 private fun ActiveSessionHud(
     status: RecordingStatus,
+    liveBookmarksEnabled: Boolean,
+    bookmarkCount: Int,
+    onAddBookmark: () -> Unit,
     onPauseResume: () -> Unit,
     onStopRecord: () -> Unit,
     onSaveClip: () -> Unit,
@@ -661,21 +670,40 @@ private fun ActiveSessionHud(
                                 color = glass.secondaryText,
                                 fontSize = 12.sp
                             )
+                            if (liveBookmarksEnabled && bookmarkCount > 0) {
+                                Text(
+                                    text = strings.bookmarksCountLabel(bookmarkCount),
+                                    color = LiquidGlassPalette.ProGoldStart,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (liveBookmarksEnabled) {
+                            GlowingCircleIconButton(
+                                icon = Icons.Rounded.Bookmark,
+                                contentDescription = strings.addBookmarkAction,
+                                glowColor = LiquidGlassPalette.ProGoldStart,
+                                onClick = onAddBookmark,
+                                size = 40.dp
+                            )
+                        }
                         GlowingCircleIconButton(
                             icon = if (status.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                             contentDescription = if (status.isPaused) strings.resumeAction else strings.pauseAction,
                             glowColor = LiquidGlassPalette.AccentSky,
-                            onClick = onPauseResume
+                            onClick = onPauseResume,
+                            size = 40.dp
                         )
                         GlowingCircleIconButton(
                             icon = Icons.Rounded.Stop,
                             contentDescription = strings.stopAndSaveAction,
                             glowColor = LiquidGlassPalette.RecordRedGlow,
-                            onClick = onStopRecord
+                            onClick = onStopRecord,
+                            size = 40.dp
                         )
                     }
                 }

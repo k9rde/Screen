@@ -20,7 +20,9 @@ import com.example.BuildConfig
 import com.example.data.RecordingsRepository
 import com.example.data.SettingsRepository
 import com.example.feedback.FeedbackManager
+import com.example.media.VideoEditingHelper
 import com.example.model.AppLanguage
+import com.example.model.AuraAccentTheme
 import com.example.model.AudioBitrateOption
 import com.example.model.AudioCaptureMode
 import com.example.model.AudioChannelsOption
@@ -77,6 +79,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RecorderSettings())
 
     val recordingStatus: StateFlow<RecordingStatus> = ScreenRecordStateHolder.status
+    val liveAudioLevel: StateFlow<Float> = ScreenRecordStateHolder.liveAudioLevel
+    val activeBookmarks: StateFlow<List<Long>> = ScreenRecordStateHolder.activeBookmarks
+    val inkModeActive: StateFlow<Boolean> = ScreenRecordStateHolder.inkModeActive
+
+    val videoBookmarks: StateFlow<Map<String, List<Long>>> = settingsRepo.bookmarksFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    private val _postRecordVideo = MutableStateFlow<RecordedVideo?>(null)
+    val postRecordVideo = _postRecordVideo.asStateFlow()
+
+    private val _isTrimBusy = MutableStateFlow(false)
+    val isTrimBusy = _isTrimBusy.asStateFlow()
 
     private val _selectedMainTab = MutableStateFlow(MainTab.VIDEOS)
     val selectedMainTab = _selectedMainTab.asStateFlow()
@@ -157,7 +171,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             ScreenRecordStateHolder.savedEvents.collectLatest { event ->
                 feedback.playSuccess()
-                val isAr = settings.value.language == AppLanguage.ARABIC
+                val currentSettings = settings.value
+                val isAr = currentSettings.language == AppLanguage.ARABIC
+                if (event.bookmarksMs.isNotEmpty()) {
+                    settingsRepo.saveBookmarksForVideo(event.fileName, event.bookmarksMs)
+                }
                 val label = when {
                     event.isClip && isAr -> "تم حفظ المقطع الفوري بنجاح!"
                     event.isClip -> "Instant Replay clip saved!"
@@ -165,7 +183,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     else -> "Screen recording saved!"
                 }
                 triggerCelebration(label)
-                refreshVideos(showShimmer = false)
+                val list = recordingsRepo.loadRecordings(currentSettings.showOlderRecordings, currentSettings)
+                _recordings.value = list
+                refreshStorageStats(currentSettings)
+                if (currentSettings.postRecordSheetEnabled) {
+                    val found = list.firstOrNull { it.displayName == event.fileName } ?: list.firstOrNull()
+                    if (found != null) {
+                        _postRecordVideo.value = found
+                    }
+                }
             }
         }
     }
@@ -316,10 +342,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         sendServiceAction(ScreenRecordService.ACTION_STOP_REPLAY)
     }
 
+    fun addLiveBookmark() {
+        feedback.playPop()
+        val isAr = settings.value.language == AppLanguage.ARABIC
+        sendServiceAction(ScreenRecordService.ACTION_ADD_BOOKMARK)
+        showToast(if (isAr) "تمت إضافة علامة للحظة الحالية" else "Bookmark added")
+    }
+
+    fun toggleFadeInkOverlay() {
+        feedback.playClick()
+        sendServiceAction(ScreenRecordService.ACTION_TOGGLE_INK)
+    }
+
+    fun dismissPostRecordSheet() {
+        _postRecordVideo.value = null
+    }
+
+    fun trimVideo(video: RecordedVideo, startMs: Long, endMs: Long, onDone: () -> Unit) {
+        if (_isTrimBusy.value) return
+        val isAr = settings.value.language == AppLanguage.ARABIC
+        _isTrimBusy.value = true
+        viewModelScope.launch {
+            val result = VideoEditingHelper.trimVideo(getApplication(), video, startMs, endMs, settings.value)
+            _isTrimBusy.value = false
+            result.onSuccess {
+                feedback.playSuccess()
+                refreshVideos(showShimmer = false)
+                showToast(if (isAr) "تم حفظ المقطع المقصوص بنجاح!" else "Trimmed clip saved!")
+                onDone()
+            }.onFailure { err ->
+                showToast(err.localizedMessage ?: if (isAr) "تعذر قص الفيديو" else "Failed to trim video")
+            }
+        }
+    }
+
+    fun saveVideoSnapshot(video: RecordedVideo, positionMs: Long) {
+        val isAr = settings.value.language == AppLanguage.ARABIC
+        viewModelScope.launch {
+            val result = VideoEditingHelper.captureFrameSnapshot(getApplication(), video, positionMs)
+            result.onSuccess {
+                feedback.playSuccess()
+                showToast(if (isAr) "تم حفظ الصورة في المعرض (Pictures/GlintRec)" else "Snapshot saved to Pictures/GlintRec")
+            }.onFailure {
+                showToast(if (isAr) "تعذر حفظ لقطة الصورة" else "Failed to save snapshot")
+            }
+        }
+    }
+
     private fun refreshActiveCursorIfRunning() {
         val status = recordingStatus.value
         if (status is RecordingStatus.Recording || status is RecordingStatus.ReplayActive) {
-            sendServiceAction(ScreenRecordService.ACTION_REFRESH_CURSOR)
+            sendServiceAction(ScreenRecordService.ACTION_REFRESH_OVERLAYS)
         }
     }
 
@@ -463,6 +536,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun setSingleAppCaptureChoice(enabled: Boolean) = viewModelScope.launch {
         feedback.playClick(); settingsRepo.updateSingleAppChoice(enabled)
+    }
+    fun setFloatingPillEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick()
+        settingsRepo.updateFloatingPillEnabled(enabled)
+        refreshActiveCursorIfRunning()
+    }
+    fun setFadeInkEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick()
+        settingsRepo.updateFadeInkEnabled(enabled)
+        refreshActiveCursorIfRunning()
+    }
+    fun setLiveBookmarksEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick()
+        settingsRepo.updateLiveBookmarksEnabled(enabled)
+        refreshActiveCursorIfRunning()
+    }
+    fun setInAppTrimmerEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick(); settingsRepo.updateInAppTrimmerEnabled(enabled)
+    }
+    fun setPostRecordSheetEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick(); settingsRepo.updatePostRecordSheetEnabled(enabled)
+    }
+    fun setAccentTheme(theme: AuraAccentTheme) = viewModelScope.launch {
+        feedback.playPop()
+        settingsRepo.updateAccentTheme(theme)
+        refreshActiveCursorIfRunning()
+    }
+    fun setOrbitalCountdownEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick(); settingsRepo.updateOrbitalCountdownEnabled(enabled)
+    }
+    fun setLiveAudioRingEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick(); settingsRepo.updateLiveAudioRingEnabled(enabled)
+    }
+    fun setGyroShimmerEnabled(enabled: Boolean) = viewModelScope.launch {
+        feedback.playClick(); settingsRepo.updateGyroShimmerEnabled(enabled)
     }
 
     fun resetSettingsToDefaults() {
