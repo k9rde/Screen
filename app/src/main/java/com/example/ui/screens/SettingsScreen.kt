@@ -266,7 +266,7 @@ fun SettingsScreen(
             ) {
                 if (subTab == SettingsSubTab.RECORDINGS) {
                     // 1. Pro Unlocked Showcase Banner
-                    item {
+                    item(key = "pro_banner") {
                         LiquidGlassCard(
                             cornerRadius = 24.dp,
                             accentTint = LiquidGlassPalette.AccentSky,
@@ -308,7 +308,7 @@ fun SettingsScreen(
                     }
 
                     // 2. Updates & Version Control
-                    item {
+                    item(key = "updates") {
                         SettingsSectionTitle(strings.sectionUpdates)
                         SettingsGroupCard {
                             SettingsClickableRow(
@@ -332,7 +332,7 @@ fun SettingsScreen(
                     }
 
                     // 3. Appearance, Language, High Refresh Rate & Live Glass Opacity Slider
-                    item {
+                    item(key = "appearance") {
                         SettingsSectionTitle(strings.sectionAppearance)
                         SettingsGroupCard {
                             SettingsClickableRow(
@@ -491,6 +491,11 @@ fun SettingsScreen(
                                         val isSelected = settings.accentTheme == themeOption
                                         val primary = Color(themeOption.primaryHex)
                                         val secondary = Color(themeOption.secondaryHex)
+                                        val swatchBrush = remember(themeOption) {
+                                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                                listOf(primary, secondary)
+                                            )
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .size(48.dp)
@@ -503,11 +508,7 @@ fun SettingsScreen(
                                                 modifier = Modifier
                                                     .size(if (isSelected) 38.dp else 32.dp)
                                                     .clip(CircleShape)
-                                                    .background(
-                                                        androidx.compose.ui.graphics.Brush.linearGradient(
-                                                            listOf(primary, secondary)
-                                                        )
-                                                    )
+                                                    .background(swatchBrush)
                                                     .border(
                                                         width = if (isSelected) 2.5.dp else 1.dp,
                                                         color = if (isSelected) Color.White else Color.White.copy(alpha = 0.35f),
@@ -552,7 +553,7 @@ fun SettingsScreen(
                     }
 
                     // 3b. Exclusive Smart Features (All individually toggleable ON/OFF)
-                    item {
+                    item(key = "exclusive") {
                         SettingsSectionTitle(strings.sectionExclusive)
                         SettingsGroupCard {
                             SettingsSwitchRow(
@@ -616,7 +617,7 @@ fun SettingsScreen(
                     }
 
                     // 4. Controls & Power / Uninterrupted Screen-Off Recording
-                    item {
+                    item(key = "controls") {
                         SettingsSectionTitle(strings.sectionControls)
                         SettingsGroupCard {
                             SettingsSwitchRow(
@@ -677,7 +678,7 @@ fun SettingsScreen(
                     }
 
                     // 5. Mouse Cursor Overlay
-                    item {
+                    item(key = "cursor") {
                         SettingsSectionTitle(strings.sectionCursor)
                         SettingsGroupCard {
                             SettingsSwitchRow(
@@ -713,7 +714,7 @@ fun SettingsScreen(
                     }
 
                     // 6. Video
-                    item {
+                    item(key = "video") {
                         SettingsSectionTitle(strings.sectionVideo)
                         SettingsGroupCard {
                             SettingsClickableRow(
@@ -746,7 +747,7 @@ fun SettingsScreen(
                     }
 
                     // 7. Audio
-                    item {
+                    item(key = "audio") {
                         SettingsSectionTitle(strings.sectionAudio)
                         SettingsGroupCard {
                             SettingsClickableRow(
@@ -778,7 +779,7 @@ fun SettingsScreen(
                     }
 
                     // 8. Storage Location, Sound FX, Haptics & General
-                    item {
+                    item(key = "general") {
                         SettingsSectionTitle(strings.sectionGeneral)
                         SettingsGroupCard {
                             SettingsClickableRow(
@@ -838,7 +839,7 @@ fun SettingsScreen(
                     }
 
                     // 9. Advanced
-                    item {
+                    item(key = "advanced") {
                         SettingsSectionTitle(strings.sectionAdvanced)
                         SettingsGroupCard {
                             SettingsSwitchRow(
@@ -879,12 +880,12 @@ fun SettingsScreen(
                     }
 
                     // 10. Bottom Contact Developer Card (Official WhatsApp & Instagram Icons)
-                    item {
+                    item(key = "contact_recordings") {
                         ContactDeveloperCard()
                     }
                 } else {
                     // INSTANT REPLAY SETTINGS TAB
-                    item {
+                    item(key = "replay_beta") {
                         LiquidGlassCard(
                             cornerRadius = 24.dp,
                             accentTint = LiquidGlassPalette.AccentTeal,
@@ -912,7 +913,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    item {
+                    item(key = "replay_clip") {
                         SettingsSectionTitle(strings.sectionClip)
                         SettingsGroupCard {
                             SettingsClickableRow(
@@ -934,7 +935,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    item {
+                    item(key = "replay_capture") {
                         SettingsSectionTitle(strings.sectionCapture)
                         SettingsGroupCard {
                             SettingsSwitchRow(
@@ -956,7 +957,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    item {
+                    item(key = "replay_space") {
                         val bytesPerSec = settings.replayQuality.bitrateBps / 8L
                         val rollingMb = ((bytesPerSec * settings.replayLength.seconds) / (1024.0 * 1024.0)).roundToInt()
                         val minRequiredMb = (rollingMb * 1.65).roundToInt().coerceAtLeast(64)
@@ -989,7 +990,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    item {
+                    item(key = "contact_replay") {
                         ContactDeveloperCard()
                     }
                 }
@@ -1135,10 +1136,11 @@ private fun SettingsClickableRow(
 ) {
     val glass = LocalLiquidGlass.current
     val tagMod = if (testTag != null) Modifier.testTag(testTag) else Modifier
+    val rowShape = remember { RoundedCornerShape(16.dp) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(rowShape)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 4.dp)
             .then(tagMod),
@@ -1185,10 +1187,11 @@ private fun SettingsSwitchRow(
 ) {
     val glass = LocalLiquidGlass.current
     val tagMod = if (testTag != null) Modifier.testTag(testTag) else Modifier
+    val rowShape = remember { RoundedCornerShape(16.dp) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(rowShape)
             .clickable { onCheckedChange(!checked) }
             .padding(vertical = 8.dp, horizontal = 4.dp)
             .then(tagMod),

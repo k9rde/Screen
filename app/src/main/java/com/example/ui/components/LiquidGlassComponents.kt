@@ -391,24 +391,28 @@ fun GlassIconBadge(
     modifier: Modifier = Modifier,
     size: Dp = 38.dp
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = remember { RoundedCornerShape(12.dp) }
+    val fillBrush = remember(tint) {
+        Brush.linearGradient(
+            listOf(
+                tint.copy(alpha = 0.16f),
+                tint.copy(alpha = 0.06f)
+            )
+        )
+    }
+    val borderBrush = remember(tint) {
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.24f), tint.copy(alpha = 0.28f))
+        )
+    }
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        tint.copy(alpha = 0.16f),
-                        tint.copy(alpha = 0.06f)
-                    )
-                )
-            )
+            .background(fillBrush)
             .border(
                 width = 0.9.dp,
-                brush = Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.24f), tint.copy(alpha = 0.28f))
-                ),
+                brush = borderBrush,
                 shape = shape
             ),
         contentAlignment = Alignment.Center
@@ -431,14 +435,17 @@ fun CyanTealCtaButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val glass = LocalLiquidGlass.current
-    val shape = RoundedCornerShape(cornerRadius)
-    val gradient = Brush.linearGradient(
-        colors = if (enabled) {
-            listOf(glass.accentPrimary, glass.accentSecondary)
-        } else {
-            listOf(Color(0xFF334155), Color(0xFF475569))
-        }
-    )
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val gradient = remember(enabled, glass.accentPrimary, glass.accentSecondary) {
+        Brush.linearGradient(
+            colors = if (enabled) {
+                listOf(glass.accentPrimary, glass.accentSecondary)
+            } else {
+                listOf(Color(0xFF334155), Color(0xFF475569))
+            }
+        )
+    }
+    val borderColor = remember { Color.White.copy(alpha = 0.38f) }
 
     Row(
         modifier = modifier
@@ -449,20 +456,21 @@ fun CyanTealCtaButton(
                 spotColor = glass.accentSecondary.copy(alpha = 0.60f)
             )
             .clip(shape)
-            .background(gradient)
-            .drawWithContent {
-                drawContent()
-                if (enabled) {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
-                            startY = 0f,
-                            endY = size.height * 0.5f
-                        )
-                    )
+            .drawWithCache {
+                val sheenBrush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.5f
+                )
+                onDrawWithContent {
+                    drawRect(brush = gradient)
+                    drawContent()
+                    if (enabled) {
+                        drawRect(brush = sheenBrush)
+                    }
                 }
             }
-            .border(1.dp, Color.White.copy(alpha = 0.38f), shape)
+            .border(1.dp, borderColor, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
@@ -638,32 +646,36 @@ fun LiquidGlassPill(
 ) {
     val glass = LocalLiquidGlass.current
     val t = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
-    val fillBrush = if (selected) {
-        Brush.verticalGradient(
-            listOf(
-                lerp(accentColor, Color(0xFF0E2B47), 0.35f + t * 0.40f).copy(alpha = (0.28f + t * 0.58f).coerceIn(0.28f, 0.86f)),
-                accentColor.copy(alpha = (0.14f + t * 0.30f).coerceIn(0.14f, 0.46f))
+    val fillBrush = remember(selected, accentColor, t) {
+        if (selected) {
+            Brush.verticalGradient(
+                listOf(
+                    lerp(accentColor, Color(0xFF0E2B47), 0.35f + t * 0.40f).copy(alpha = (0.28f + t * 0.58f).coerceIn(0.28f, 0.86f)),
+                    accentColor.copy(alpha = (0.14f + t * 0.30f).coerceIn(0.14f, 0.46f))
+                )
             )
-        )
-    } else {
-        val pillTop = lerp(Color(0xFF1F4B73), Color(0xFF081829), t)
-        val pillBottom = lerp(Color(0xFF113554), Color(0xFF040C17), t)
-        Brush.verticalGradient(
-            listOf(
-                pillTop.copy(alpha = (0.05f + t * 0.85f).coerceIn(0.05f, 0.90f)),
-                pillBottom.copy(alpha = (0.02f + t * 0.86f).coerceIn(0.02f, 0.88f))
+        } else {
+            val pillTop = lerp(Color(0xFF1F4B73), Color(0xFF081829), t)
+            val pillBottom = lerp(Color(0xFF113554), Color(0xFF040C17), t)
+            Brush.verticalGradient(
+                listOf(
+                    pillTop.copy(alpha = (0.05f + t * 0.85f).coerceIn(0.05f, 0.90f)),
+                    pillBottom.copy(alpha = (0.02f + t * 0.86f).coerceIn(0.02f, 0.88f))
+                )
             )
-        )
+        }
     }
 
-    val borderBrush = if (selected) {
-        Brush.linearGradient(
-            listOf(Color.White.copy(alpha = (0.72f - t * 0.32f).coerceIn(0.38f, 0.72f)), accentColor.copy(alpha = 0.75f))
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(Color.White.copy(alpha = glass.borderTopAlpha * 0.88f), Color.White.copy(alpha = glass.borderBottomAlpha))
-        )
+    val borderBrush = remember(selected, accentColor, t, glass.borderTopAlpha, glass.borderBottomAlpha) {
+        if (selected) {
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = (0.72f - t * 0.32f).coerceIn(0.38f, 0.72f)), accentColor.copy(alpha = 0.75f))
+            )
+        } else {
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = glass.borderTopAlpha * 0.88f), Color.White.copy(alpha = glass.borderBottomAlpha))
+            )
+        }
     }
 
     val clickableMod = if (onClick != null) {
@@ -703,28 +715,42 @@ fun <T> LiquidGlassSegmentedBar(
 ) {
     val glass = LocalLiquidGlass.current
     val t = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
-    val trackTop = lerp(Color(0xFF1A4266), Color(0xFF071626), t)
-    val trackBottom = lerp(Color(0xFF0F2D4A), Color(0xFF040C17), t)
+    val pillShape = remember { RoundedCornerShape(50) }
+    val trackFillBrush = remember(t) {
+        val trackTop = lerp(Color(0xFF1A4266), Color(0xFF071626), t)
+        val trackBottom = lerp(Color(0xFF0F2D4A), Color(0xFF040C17), t)
+        Brush.verticalGradient(
+            listOf(
+                trackTop.copy(alpha = (0.06f + t * 0.84f).coerceIn(0.06f, 0.90f)),
+                trackBottom.copy(alpha = (0.03f + t * 0.86f).coerceIn(0.03f, 0.89f))
+            )
+        )
+    }
+    val trackBorderBrush = remember(glass.borderTopAlpha) {
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = glass.borderTopAlpha * 0.86f), LiquidGlassPalette.AccentSky.copy(alpha = 0.24f))
+        )
+    }
+    val activeBrush = remember(t) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF1F4F75).copy(alpha = (0.30f + t * 0.60f).coerceIn(0.28f, 0.90f)),
+                LiquidGlassPalette.AccentTeal.copy(alpha = (0.16f + t * 0.24f).coerceIn(0.16f, 0.42f))
+            )
+        )
+    }
+    val activeBorderBrush = remember(t) {
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = (0.72f - t * 0.30f).coerceIn(0.38f, 0.72f)), LiquidGlassPalette.AccentTeal.copy(alpha = 0.56f))
+        )
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        trackTop.copy(alpha = (0.06f + t * 0.84f).coerceIn(0.06f, 0.90f)),
-                        trackBottom.copy(alpha = (0.03f + t * 0.86f).coerceIn(0.03f, 0.89f))
-                    )
-                )
-            )
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = glass.borderTopAlpha * 0.86f), LiquidGlassPalette.AccentSky.copy(alpha = 0.24f))
-                ),
-                RoundedCornerShape(50)
-            )
+            .clip(pillShape)
+            .background(trackFillBrush)
+            .border(1.dp, trackBorderBrush, pillShape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -732,31 +758,14 @@ fun <T> LiquidGlassSegmentedBar(
         items.forEachIndexed { idx, item ->
             val selected = item == selectedItem
             val count = badgeCountProvider?.invoke(item) ?: 0
-            val activeBrush = Brush.verticalGradient(
-                listOf(
-                    Color(0xFF1F4F75).copy(alpha = (0.30f + t * 0.60f).coerceIn(0.28f, 0.90f)),
-                    LiquidGlassPalette.AccentTeal.copy(alpha = (0.16f + t * 0.24f).coerceIn(0.16f, 0.42f))
-                )
-            )
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .minimumInteractiveComponentSize()
                     .height(42.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (selected) activeBrush
-                        else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                    )
-                    .then(
-                        if (selected) Modifier.border(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(Color.White.copy(alpha = (0.72f - t * 0.30f).coerceIn(0.38f, 0.72f)), LiquidGlassPalette.AccentTeal.copy(alpha = 0.56f))
-                            ),
-                            RoundedCornerShape(50)
-                        ) else Modifier
-                    )
+                    .clip(pillShape)
+                    .then(if (selected) Modifier.background(activeBrush) else Modifier)
+                    .then(if (selected) Modifier.border(1.dp, activeBorderBrush, pillShape) else Modifier)
                     .clickable { onSelect(item) }
                     .testTag("${testTagPrefix}_$idx"),
                 contentAlignment = Alignment.Center
@@ -969,8 +978,27 @@ fun GlassBottomNavigationBar(
     val isBusy = recordingStatus is RecordingStatus.Countdown || recordingStatus is RecordingStatus.Saving
 
     val dockT = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
-    val dockTop = lerp(Color(0xFF1E4970), Color(0xFF061322), dockT)
-    val dockBottom = lerp(Color(0xFF103252), Color(0xFF030A14), dockT)
+    val dockShape = remember { RoundedCornerShape(34.dp) }
+    val dockFillBrush = remember(dockT) {
+        val dockTop = lerp(Color(0xFF1E4970), Color(0xFF061322), dockT)
+        val dockBottom = lerp(Color(0xFF103252), Color(0xFF030A14), dockT)
+        Brush.verticalGradient(
+            listOf(
+                dockTop.copy(alpha = (0.06f + dockT * 0.88f).coerceIn(0.06f, 0.94f)),
+                dockBottom.copy(alpha = (0.03f + dockT * 0.90f).coerceIn(0.03f, 0.93f))
+            )
+        )
+    }
+    val dockBorderBrush = remember(dockT) {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = (0.66f - dockT * 0.38f).coerceIn(0.26f, 0.68f)),
+                LiquidGlassPalette.AccentSky.copy(alpha = (0.48f - dockT * 0.20f).coerceIn(0.26f, 0.48f)),
+                LiquidGlassPalette.AccentTeal.copy(alpha = (0.34f - dockT * 0.16f).coerceIn(0.16f, 0.36f))
+            )
+        )
+    }
+    val dockSheenAlpha = (0.26f * (1f - dockT * 0.78f)).coerceIn(0.05f, 0.26f)
 
     Box(
         modifier = modifier
@@ -983,7 +1011,7 @@ fun GlassBottomNavigationBar(
             val sT = ((dockT - 0.60f) / 0.40f).coerceIn(0f, 1f)
             Modifier.shadow(
                 elevation = (12f * sT).dp,
-                shape = RoundedCornerShape(34.dp),
+                shape = dockShape,
                 ambientColor = Color.Black.copy(alpha = 0.55f * sT),
                 spotColor = LiquidGlassPalette.AccentSky.copy(alpha = 0.26f * sT)
             )
@@ -995,39 +1023,20 @@ fun GlassBottomNavigationBar(
                 .fillMaxWidth()
                 .height(66.dp)
                 .then(dockShadowMod)
-                .clip(RoundedCornerShape(34.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            dockTop.copy(alpha = (0.06f + dockT * 0.88f).coerceIn(0.06f, 0.94f)),
-                            dockBottom.copy(alpha = (0.03f + dockT * 0.90f).coerceIn(0.03f, 0.93f))
-                        )
+                .clip(dockShape)
+                .drawWithCache {
+                    val sheenBrush = Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = dockSheenAlpha), Color.Transparent),
+                        startY = 0f,
+                        endY = size.height * 0.38f
                     )
-                )
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = (0.26f * (1f - dockT * 0.78f)).coerceIn(0.05f, 0.26f)),
-                                Color.Transparent
-                            ),
-                            startY = 0f,
-                            endY = size.height * 0.38f
-                        )
-                    )
+                    onDrawWithContent {
+                        drawRect(brush = dockFillBrush)
+                        drawContent()
+                        drawRect(brush = sheenBrush)
+                    }
                 }
-                .border(
-                    1.15.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = (0.66f - dockT * 0.38f).coerceIn(0.26f, 0.68f)),
-                            LiquidGlassPalette.AccentSky.copy(alpha = (0.48f - dockT * 0.20f).coerceIn(0.26f, 0.48f)),
-                            LiquidGlassPalette.AccentTeal.copy(alpha = (0.34f - dockT * 0.16f).coerceIn(0.16f, 0.36f))
-                        )
-                    ),
-                    RoundedCornerShape(34.dp)
-                )
+                .border(1.15.dp, dockBorderBrush, dockShape)
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -1355,6 +1364,7 @@ fun InAppCursorHost(
         content()
 
         val pos = pointerPos
+        val reusableArrow = remember { Path() }
         if (enabled && pos != null) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val s = sizeOption.scaleFactor * density
@@ -1366,19 +1376,18 @@ fun InAppCursorHost(
                             radius = (if (isPressed) 20f else 15f) * s,
                             center = Offset(pos.x + 5f * s, pos.y + 7f * s)
                         )
-                        val arrow = Path().apply {
-                            moveTo(pos.x, pos.y)
-                            lineTo(pos.x, pos.y + 24f * s)
-                            lineTo(pos.x + 6f * s, pos.y + 19f * s)
-                            lineTo(pos.x + 11f * s, pos.y + 28f * s)
-                            lineTo(pos.x + 14.5f * s, pos.y + 26.5f * s)
-                            lineTo(pos.x + 9.5f * s, pos.y + 17.5f * s)
-                            lineTo(pos.x + 17.5f * s, pos.y + 17f * s)
-                            close()
-                        }
-                        drawPath(arrow, color = Color.White)
+                        reusableArrow.reset()
+                        reusableArrow.moveTo(pos.x, pos.y)
+                        reusableArrow.lineTo(pos.x, pos.y + 24f * s)
+                        reusableArrow.lineTo(pos.x + 6f * s, pos.y + 19f * s)
+                        reusableArrow.lineTo(pos.x + 11f * s, pos.y + 28f * s)
+                        reusableArrow.lineTo(pos.x + 14.5f * s, pos.y + 26.5f * s)
+                        reusableArrow.lineTo(pos.x + 9.5f * s, pos.y + 17.5f * s)
+                        reusableArrow.lineTo(pos.x + 17.5f * s, pos.y + 17f * s)
+                        reusableArrow.close()
+                        drawPath(reusableArrow, color = Color.White)
                         drawPath(
-                            arrow,
+                            reusableArrow,
                             color = LiquidGlassPalette.DarkOnCta,
                             style = Stroke(width = 1.8f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
@@ -1425,6 +1434,14 @@ fun InAppCursorHost(
     }
 }
 
+private val CELEBRATION_COLORS = listOf(
+    LiquidGlassPalette.AccentSky,
+    LiquidGlassPalette.AccentTeal,
+    LiquidGlassPalette.ProGoldStart,
+    LiquidGlassPalette.RecordRedGlow,
+    Color.White
+)
+
 @Composable
 fun CelebrationParticlesOverlay(
     message: String?,
@@ -1460,21 +1477,14 @@ fun CelebrationParticlesOverlay(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.24f
-                val colors = listOf(
-                    LiquidGlassPalette.AccentSky,
-                    LiquidGlassPalette.AccentTeal,
-                    LiquidGlassPalette.ProGoldStart,
-                    LiquidGlassPalette.RecordRedGlow,
-                    Color.White
-                )
+                val alpha = (1f - progress).coerceIn(0f, 1f)
                 for (i in 0 until 26) {
                     val angle = (i * (360.0 / 26.0)) * (Math.PI / 180.0)
                     val radius = (40f + progress * 340f) * (0.7f + (i % 4) * 0.14f)
                     val px = cx + (cos(angle) * radius).toFloat()
                     val py = cy + (sin(angle) * radius).toFloat() + (progress * progress * 90f)
-                    val alpha = (1f - progress).coerceIn(0f, 1f)
                     drawCircle(
-                        color = colors[i % colors.size].copy(alpha = alpha),
+                        color = CELEBRATION_COLORS[i % CELEBRATION_COLORS.size].copy(alpha = alpha),
                         radius = (6f + (i % 3) * 3f) * (1f - progress * 0.4f),
                         center = Offset(px, py)
                     )

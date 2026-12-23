@@ -16,7 +16,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -190,28 +190,32 @@ fun OrbitalLiquidCountdownOverlay(
                     modifier = Modifier.size(190.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokeW = 10.dp.toPx()
-                        val ringRadius = size.minDimension * 0.42f
-                        drawCircle(
-                            color = glass.accentPrimary.copy(alpha = 0.16f),
-                            radius = ringRadius * 1.15f
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.10f),
-                            radius = ringRadius,
-                            style = Stroke(width = strokeW)
-                        )
-                        drawArc(
-                            brush = Brush.sweepGradient(
-                                listOf(glass.accentPrimary, glass.accentSecondary, glass.accentTertiary, glass.accentPrimary)
-                            ),
-                            startAngle = -90f,
-                            sweepAngle = 360f * sweepAnim.value,
-                            useCenter = false,
-                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithCache {
+                                val strokeW = 10.dp.toPx()
+                                val ringRadius = size.minDimension * 0.42f
+                                val glowColor = glass.accentPrimary.copy(alpha = 0.16f)
+                                val trackColor = Color.White.copy(alpha = 0.10f)
+                                val trackStroke = Stroke(width = strokeW)
+                                val arcStroke = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                val sweepBrush = Brush.sweepGradient(
+                                    listOf(glass.accentPrimary, glass.accentSecondary, glass.accentTertiary, glass.accentPrimary)
+                                )
+                                onDrawBehind {
+                                    drawCircle(color = glowColor, radius = ringRadius * 1.15f)
+                                    drawCircle(color = trackColor, radius = ringRadius, style = trackStroke)
+                                    drawArc(
+                                        brush = sweepBrush,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * sweepAnim.value,
+                                        useCenter = false,
+                                        style = arcStroke
+                                    )
+                                }
+                            }
+                    )
                     BidiLtrText(
                         text = "$sec",
                         color = Color.White,
@@ -261,13 +265,18 @@ fun LiveAudioVisualizerRing(
                 alpha = 0.28f + smoothed * 0.62f
             }
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.sweepGradient(
-                    listOf(glass.accentPrimary, glass.accentSecondary, glass.accentTertiary, glass.accentPrimary)
-                ),
-                style = Stroke(width = 3.2.dp.toPx())
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val ringStroke = Stroke(width = 3.2.dp.toPx())
+                    val sweepBrush = Brush.sweepGradient(
+                        listOf(glass.accentPrimary, glass.accentSecondary, glass.accentTertiary, glass.accentPrimary)
+                    )
+                    onDrawBehind {
+                        drawCircle(brush = sweepBrush, style = ringStroke)
+                    }
+                }
+        )
     }
 }
