@@ -13,6 +13,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Display
+import android.view.Surface
 import android.view.WindowManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -46,6 +47,7 @@ import com.example.model.VideoOrientation
 import com.example.model.VideoPreset
 import com.example.model.VideoResolution
 import com.example.model.VideosSubTab
+import com.example.recorder.RecorderMath
 import com.example.recorder.ScreenRecordService
 import com.example.recorder.ScreenRecordStateHolder
 import com.example.update.AppUpdateChecker
@@ -319,6 +321,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createShareIntent(video: RecordedVideo): Intent = recordingsRepo.createShareIntent(video)
+    fun createOpenInGalleryIntent(video: RecordedVideo): Intent = recordingsRepo.createOpenInGalleryIntent(video)
 
     // Recording service commands
     fun pauseOrResumeRecording() {
@@ -592,44 +595,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun computeResolvedOutputSummary(current: RecorderSettings): String {
         val app = getApplication<Application>()
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val dm = app.getSystemService(DisplayManager::class.java)
+        val rotation = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
         val rawW: Int
         val rawH: Int
+        val baseDpi: Int
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val b = wm.maximumWindowMetrics.bounds
             rawW = b.width()
             rawH = b.height()
+            baseDpi = app.resources.displayMetrics.densityDpi
         } else {
             val m = DisplayMetrics()
             @Suppress("DEPRECATION")
             wm.defaultDisplay.getRealMetrics(m)
             rawW = m.widthPixels
             rawH = m.heightPixels
+            baseDpi = m.densityDpi
         }
-        val shortRaw = minOf(rawW, rawH).coerceAtLeast(480)
-        val longRaw = maxOf(rawW, rawH).coerceAtLeast(720)
-        val aspect = shortRaw.toFloat() / longRaw.toFloat()
-
-        val (targetShort, targetLong) = when (current.resolution) {
-            VideoResolution.P720 -> 720 to (720f / aspect).toInt()
-            VideoResolution.OPTIMAL -> {
-                val l = minOf(1920, longRaw)
-                (l * aspect).toInt() to l
-            }
-            VideoResolution.P1080 -> 1080 to (1080f / aspect).toInt()
-            VideoResolution.P1440 -> 1440 to (1440f / aspect).toInt()
-            VideoResolution.NATIVE -> shortRaw to longRaw
-        }
-        val w = ((targetLong / 16) * 16).coerceAtLeast(320)
-        val h = ((targetShort / 16) * 16).coerceAtLeast(320)
+        val isLandscapeNow = RecorderMath.isDeviceCurrentlyLandscape(rawW, rawH, rotation)
+        val geo = RecorderMath.computeRecordingGeometry(
+            rawWidth = rawW,
+            rawHeight = rawH,
+            baseDensityDpi = baseDpi,
+            resolution = current.resolution,
+            orientation = current.orientation,
+            isCurrentlyLandscape = isLandscapeNow
+        )
         val autoLabel = if (current.language == AppLanguage.ARABIC) "تلقائي" else "Auto"
         val mbps = if (current.bitrate != BitrateOption.AUTO) {
             "${current.bitrate.bitsPerSecond / 1_000_000} Mbps"
         } else {
-            val autoMbps = ((w.toLong() * h.toLong() * current.frameRate.fps * 0.13) / 1_000_000.0)
+            val autoMbps = ((geo.width.toLong() * geo.height.toLong() * current.frameRate.fps * 0.13) / 1_000_000.0)
                 .coerceIn(6.0, 28.0)
             String.format(Locale.US, "$autoLabel %.1f Mbps", autoMbps)
         }
-        return "$w × $h · ${current.frameRate.fps} fps · $mbps"
+        return "${geo.width} × ${geo.height} · ${current.frameRate.fps} fps · $mbps"
     }
 
     // In-app Live Update Flow

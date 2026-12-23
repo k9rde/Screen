@@ -638,13 +638,25 @@ class MainActivity : ComponentActivity() {
                             onDismiss = viewModel::dismissPostRecordSheet
                         )
 
-                        // Video Player Modal
+                        // Video Player Modal (TextureView + MediaPlayer + Open in Gallery)
                         activePlayerVideo?.let { video ->
                             InAppVideoPlayerSheet(
                                 video = video,
                                 bookmarksMs = videoBookmarks[video.displayName].orEmpty(),
                                 trimEnabled = settings.inAppTrimmerEnabled,
                                 onDismiss = { activePlayerVideo = null },
+                                onOpenInGallery = {
+                                    runCatching {
+                                        startActivity(viewModel.createOpenInGalleryIntent(video))
+                                    }.onFailure {
+                                        val msg = if (settings.language == AppLanguage.ARABIC) {
+                                            "لا يوجد تطبيق فيديو مثبت لفتح الملف"
+                                        } else {
+                                            "No video player app found on this device"
+                                        }
+                                        viewModel.showToast(msg)
+                                    }
+                                },
                                 onShare = { startActivity(viewModel.createShareIntent(video)) },
                                 onTrim = {
                                     activeTrimVideo = video

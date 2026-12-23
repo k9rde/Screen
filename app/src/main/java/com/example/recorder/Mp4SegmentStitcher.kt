@@ -111,15 +111,20 @@ object Mp4SegmentStitcher {
                     var maxAudioPtsInSeg = 0L
 
                     if (vIn >= 0 && videoTrackOut >= 0) {
+                        val videoNormalizer = TrackPtsNormalizer()
                         extractor.selectTrack(vIn)
                         while (true) {
                             val sampleSize = extractor.readSampleData(buffer, 0)
                             if (sampleSize < 0) break
-                            val pts = extractor.sampleTime
-                            if (pts > maxVideoPtsInSeg) maxVideoPtsInSeg = pts
+                            if (sampleSize == 0) {
+                                extractor.advance()
+                                continue
+                            }
+                            val localPts = videoNormalizer.normalize(extractor.sampleTime.coerceAtLeast(0L), 0L)
+                            if (localPts > maxVideoPtsInSeg) maxVideoPtsInSeg = localPts
                             bufferInfo.offset = 0
                             bufferInfo.size = sampleSize
-                            bufferInfo.presentationTimeUs = videoTimeOffsetUs + pts.coerceAtLeast(0L)
+                            bufferInfo.presentationTimeUs = videoTimeOffsetUs + localPts
                             bufferInfo.flags = extractor.sampleFlags
                             muxer.writeSampleData(videoTrackOut, buffer, bufferInfo)
                             wroteVideo = true
@@ -129,15 +134,20 @@ object Mp4SegmentStitcher {
                     }
 
                     if (aIn >= 0 && audioTrackOut >= 0) {
+                        val audioNormalizer = TrackPtsNormalizer()
                         extractor.selectTrack(aIn)
                         while (true) {
                             val sampleSize = extractor.readSampleData(buffer, 0)
                             if (sampleSize < 0) break
-                            val pts = extractor.sampleTime
-                            if (pts > maxAudioPtsInSeg) maxAudioPtsInSeg = pts
+                            if (sampleSize == 0) {
+                                extractor.advance()
+                                continue
+                            }
+                            val localPts = audioNormalizer.normalize(extractor.sampleTime.coerceAtLeast(0L), 0L)
+                            if (localPts > maxAudioPtsInSeg) maxAudioPtsInSeg = localPts
                             bufferInfo.offset = 0
                             bufferInfo.size = sampleSize
-                            bufferInfo.presentationTimeUs = audioTimeOffsetUs + pts.coerceAtLeast(0L)
+                            bufferInfo.presentationTimeUs = audioTimeOffsetUs + localPts
                             bufferInfo.flags = extractor.sampleFlags
                             muxer.writeSampleData(audioTrackOut, buffer, bufferInfo)
                             wroteAudio = true

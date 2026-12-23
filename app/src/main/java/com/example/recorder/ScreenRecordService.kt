@@ -17,6 +17,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -32,6 +33,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.service.quicksettings.TileService
 import android.util.DisplayMetrics
+import android.view.Display
 import android.view.Surface
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
@@ -155,11 +157,15 @@ class ScreenRecordService : Service() {
         }
 
         override fun onCapturedContentResize(width: Int, height: Int) {
-            if (width > 0 && height > 0 && virtualDisplay != null) {
-                val evenW = (width / 2) * 2
-                val evenH = (height / 2) * 2
-                if (evenW > 0 && evenH > 0) {
-                    runCatching { virtualDisplay?.resize(evenW, evenH, currentDensityDpi) }
+            if (width > 0 && height > 0 && virtualDisplay != null && currentWidth > 0 && currentHeight > 0) {
+                val (fitW, fitH) = RecorderMath.computeAspectFitDimensions(
+                    srcWidth = width,
+                    srcHeight = height,
+                    maxWidth = currentWidth,
+                    maxHeight = currentHeight
+                )
+                if (fitW > 0 && fitH > 0) {
+                    runCatching { virtualDisplay?.resize(fitW, fitH, currentDensityDpi) }
                 }
             }
         }
@@ -740,8 +746,16 @@ class ScreenRecordService : Service() {
 
         val uri = activeMediaStoreUri
         if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val meta = extractRealMp4Metadata(uri = uri, file = null)
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.IS_PENDING, 0)
+                if (meta.first > 0L) {
+                    put(MediaStore.Video.Media.DURATION, meta.first)
+                }
+                if (meta.second > 0 && meta.third > 0) {
+                    put(MediaStore.Video.Media.WIDTH, meta.second)
+                    put(MediaStore.Video.Media.HEIGHT, meta.third)
+                }
             }
             runCatching { contentResolver.update(uri, values, null, null) }
             activeMediaStoreUri = null
@@ -752,6 +766,25 @@ class ScreenRecordService : Service() {
                 MediaScannerConnection.scanFile(this, arrayOf(file.absolutePath), arrayOf("video/mp4"), null)
             }
             activeFallbackFile = null
+        }
+    }
+
+    private fun extractRealMp4Metadata(uri: Uri?, file: File?): Triple<Long, Int, Int> {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            when {
+                uri != null -> retriever.setDataSource(this, uri)
+                file != null -> retriever.setDataSource(file.absolutePath)
+                else -> return Triple(0L, 0, 0)
+            }
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            Triple(durationMs, width, height)
+        } catch (_: Exception) {
+            Triple(0L, 0, 0)
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 
@@ -777,6 +810,8 @@ class ScreenRecordService : Service() {
         orientation: VideoOrientation
     ): Triple<Int, Int, Int> {
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val dm = getSystemService(DisplayManager::class.java)
+        val displayRotation = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
         val rawWidth: Int
         val rawHeight: Int
         val densityDpi: Int
@@ -795,48 +830,16 @@ class ScreenRecordService : Service() {
             densityDpi = metrics.densityDpi
         }
 
-        val shortRaw = minOf(rawWidth, rawHeight).coerceAtLeast(480)
-        val longRaw = maxOf(rawWidth, rawHeight).coerceAtLeast(720)
-        val aspect = shortRaw.toFloat() / longRaw.toFloat()
-
-        val targetLong: Int
-        val targetShort: Int
-        when (resolution) {
-            VideoResolution.P720 -> {
-                targetShort = 720
-                targetLong = (720f / aspect).toInt()
-            }
-            VideoResolution.OPTIMAL -> {
-                targetLong = minOf(1920, longRaw)
-                targetShort = (targetLong * aspect).toInt()
-            }
-            VideoResolution.P1080 -> {
-                targetShort = 1080
-                targetLong = (1080f / aspect).toInt()
-            }
-            VideoResolution.P1440 -> {
-                targetShort = 1440
-                targetLong = (1440f / aspect).toInt()
-            }
-            VideoResolution.NATIVE -> {
-                targetShort = shortRaw
-                targetLong = longRaw
-            }
-        }
-
-        val isLandscape = when (orientation) {
-            VideoOrientation.LANDSCAPE -> true
-            VideoOrientation.PORTRAIT -> false
-            VideoOrientation.AUTO -> rawWidth > rawHeight
-        }
-
-        val w = if (isLandscape) targetLong else targetShort
-        val h = if (isLandscape) targetShort else targetLong
-
-        // Align to multiples of 16 for universal hardware H.264/HEVC codec compatibility
-        val alignedW = ((w / 16) * 16).coerceAtLeast(320)
-        val alignedH = ((h / 16) * 16).coerceAtLeast(320)
-        return Triple(alignedW, alignedH, densityDpi)
+        val isCurrentlyLandscape = RecorderMath.isDeviceCurrentlyLandscape(rawWidth, rawHeight, displayRotation)
+        val geometry = RecorderMath.computeRecordingGeometry(
+            rawWidth = rawWidth,
+            rawHeight = rawHeight,
+            baseDensityDpi = densityDpi,
+            resolution = resolution,
+            orientation = orientation,
+            isCurrentlyLandscape = isCurrentlyLandscape
+        )
+        return Triple(geometry.width, geometry.height, geometry.densityDpi)
     }
 
     private fun resolveVideoBitrate(w: Int, h: Int, fps: Int, option: BitrateOption): Int {

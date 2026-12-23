@@ -16,6 +16,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import com.example.model.RecordedVideo
 import com.example.model.RecorderSettings
+import com.example.recorder.TrackPtsNormalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -85,7 +86,7 @@ object VideoEditingHelper {
 
                 muxer.start()
                 extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                val firstPtsUs = extractor.sampleTime.coerceAtLeast(0L)
+                val normalizers = HashMap<Int, TrackPtsNormalizer>(indexMap.size)
 
                 val buffer = ByteBuffer.allocate(bufferSize)
                 val bufferInfo = MediaCodec.BufferInfo()
@@ -100,8 +101,9 @@ object VideoEditingHelper {
                     if (sampleTime > endUs) break
 
                     val dstTrack = indexMap[extractor.sampleTrackIndex]
-                    if (dstTrack != null) {
-                        bufferInfo.presentationTimeUs = (sampleTime - firstPtsUs).coerceAtLeast(0L)
+                    if (dstTrack != null && bufferInfo.size > 0) {
+                        val normalizer = normalizers.getOrPut(dstTrack) { TrackPtsNormalizer() }
+                        bufferInfo.presentationTimeUs = normalizer.normalize(sampleTime.coerceAtLeast(0L), 0L)
                         bufferInfo.flags = extractor.sampleFlags
                         muxer.writeSampleData(dstTrack, buffer, bufferInfo)
                         wroteSamples++
@@ -203,7 +205,27 @@ object VideoEditingHelper {
 
     private fun finalizeVideoOutput(context: Context, uri: Uri?, file: File?) {
         if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+            val retriever = MediaMetadataRetriever()
+            val meta = try {
+                retriever.setDataSource(context, uri)
+                Triple(
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                )
+            } catch (_: Exception) {
+                Triple(0L, 0, 0)
+            } finally {
+                runCatching { retriever.release() }
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.IS_PENDING, 0)
+                if (meta.first > 0L) put(MediaStore.Video.Media.DURATION, meta.first)
+                if (meta.second > 0 && meta.third > 0) {
+                    put(MediaStore.Video.Media.WIDTH, meta.second)
+                    put(MediaStore.Video.Media.HEIGHT, meta.third)
+                }
+            }
             runCatching { context.contentResolver.update(uri, values, null, null) }
         }
         if (file != null && file.exists() && file.length() > 0L) {

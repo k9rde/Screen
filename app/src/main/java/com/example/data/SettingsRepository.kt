@@ -140,7 +140,7 @@ class SettingsRepository(private val context: Context) {
             replayQuality = enumOrDefault(prefs[Keys.REPLAY_QUALITY], ReplayQualityPreset.HIGH),
             replayLength = enumOrDefault(prefs[Keys.REPLAY_LENGTH], ReplayLengthOption.SEC_30),
             replayInternalAudio = prefs[Keys.REPLAY_INTERNAL_AUDIO] ?: true,
-            replayOrientation = enumOrDefault(prefs[Keys.REPLAY_ORIENTATION], VideoOrientation.LANDSCAPE),
+            replayOrientation = enumOrDefault(prefs[Keys.REPLAY_ORIENTATION], VideoOrientation.AUTO),
 
             soundFxEnabled = prefs[Keys.SOUND_FX] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,

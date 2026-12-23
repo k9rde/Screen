@@ -46,10 +46,8 @@ import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.WifiOff
@@ -86,6 +84,7 @@ import com.example.model.RecorderSettings
 import com.example.model.RecordingStatus
 import com.example.model.StorageStats
 import com.example.model.VideosSubTab
+import com.example.recorder.RecorderMath
 import com.example.ui.components.BidiLtrText
 import com.example.ui.components.CyanTealCtaButton
 import com.example.ui.components.DeleteConfirmationDialog
@@ -213,56 +212,25 @@ fun VideosScreen(
                             }
                         }
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (settings.highRefreshRateUi) {
-                                LiquidGlassPill(
-                                    selected = true,
-                                    accentColor = glass.accentSecondary,
-                                    modifier = Modifier.height(30.dp)
+                        if (!isOnline) {
+                            LiquidGlassPill(modifier = Modifier.height(30.dp)) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Speed,
-                                            contentDescription = null,
-                                            tint = glass.accentSecondary,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        BidiLtrText(
-                                            text = "${detectedMaxRefreshRateHz}Hz",
-                                            color = glass.accentSecondary,
-                                            style = TabularNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (!isOnline) {
-                                LiquidGlassPill(modifier = Modifier.height(30.dp)) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.WifiOff,
-                                            contentDescription = strings.offlineBadge,
-                                            tint = glass.secondaryText,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = strings.offlineBadge,
-                                            color = glass.secondaryText,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.WifiOff,
+                                        contentDescription = strings.offlineBadge,
+                                        tint = glass.secondaryText,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = strings.offlineBadge,
+                                        color = glass.secondaryText,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
                             }
                         }
@@ -433,7 +401,6 @@ private fun StorageOverviewCard(
 ) {
     val glass = LocalLiquidGlass.current
     val strings = LocalAppStrings.current
-    val lang = strings.language
     val availGb = storageStats.availableBytes / (1024.0 * 1024.0 * 1024.0)
     val totalGb = storageStats.totalBytes.coerceAtLeast(1L) / (1024.0 * 1024.0 * 1024.0)
     val usedRatio = ((totalGb - availGb) / totalGb).toFloat().coerceIn(0.05f, 0.98f)
@@ -509,21 +476,12 @@ private fun StorageOverviewCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            SpecMiniChip(text = settings.resolution.short(lang), tint = LiquidGlassPalette.AccentSky)
             SpecMiniChip(text = "${settings.frameRate.fps} FPS", tint = LiquidGlassPalette.AccentTeal)
-            SpecMiniChip(text = settings.audioMode.label(lang), tint = LiquidGlassPalette.OrbIndigo)
             if (settings.showMouseCursor) {
                 SpecMiniChip(
                     text = strings.cursorActiveBadge,
                     icon = Icons.Rounded.Mouse,
                     tint = LiquidGlassPalette.AccentSky
-                )
-            }
-            if (settings.keepRecordingScreenOff) {
-                SpecMiniChip(
-                    text = strings.screenOffProtectedBadge,
-                    icon = Icons.Rounded.PowerSettingsNew,
-                    tint = LiquidGlassPalette.AccentMint
                 )
             }
         }
@@ -791,8 +749,7 @@ private fun VideoItemGlassCard(
         value = onLoadThumbnail(video.uriString)
     }
 
-    val totalSec = (video.durationMs / 1000L).coerceAtLeast(0L)
-    val durationLabel = String.format(Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
+    val durationLabel = RecorderMath.formatDurationMs(video.durationMs)
     val sizeLabel = String.format(Locale.US, "%.1f MB", video.sizeBytes / (1024.0 * 1024.0))
 
     LiquidGlassCard(
@@ -823,12 +780,20 @@ private fun VideoItemGlassCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
-                } else {
+                }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF050B16).copy(alpha = 0.62f))
+                        .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
+                        contentDescription = strings.playAction,
                         tint = LiquidGlassPalette.AccentSky,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 Box(

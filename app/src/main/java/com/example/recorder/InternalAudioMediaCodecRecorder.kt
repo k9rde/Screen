@@ -80,9 +80,13 @@ class InternalAudioMediaCodecRecorder(
     @Volatile private var activeAudioTrack = false
     private var selectedAudioChannels = audioChannels
 
+    private val pauseLock = Any()
     private var pauseStartNs = 0L
     @Volatile private var totalPausedNs = 0L
     private var lastLevelEmitMs = 0L
+    private val videoPtsNormalizer = TrackPtsNormalizer()
+    private val audioPtsNormalizer = TrackPtsNormalizer()
+    @Volatile private var sessionWallStartNs = 0L
 
     var configuredWidth: Int = width
         private set
@@ -162,6 +166,9 @@ class InternalAudioMediaCodecRecorder(
             else -> error("No output destination specified")
         }
 
+        videoPtsNormalizer.reset()
+        audioPtsNormalizer.reset()
+        sessionWallStartNs = System.nanoTime()
         isCapturing.set(true)
         isDraining.set(true)
         startThreads(selectedSampleRate)
@@ -317,16 +324,20 @@ class InternalAudioMediaCodecRecorder(
     }
 
     fun pause() {
-        if (!isPaused.getAndSet(true)) {
-            pauseStartNs = System.nanoTime()
+        synchronized(pauseLock) {
+            if (!isPaused.getAndSet(true)) {
+                pauseStartNs = System.nanoTime()
+            }
         }
     }
 
     fun resume() {
-        if (isPaused.getAndSet(false)) {
-            if (pauseStartNs > 0L) {
-                totalPausedNs += (System.nanoTime() - pauseStartNs)
-                pauseStartNs = 0L
+        synchronized(pauseLock) {
+            if (isPaused.getAndSet(false)) {
+                if (pauseStartNs > 0L) {
+                    totalPausedNs += (System.nanoTime() - pauseStartNs).coerceAtLeast(0L)
+                    pauseStartNs = 0L
+                }
             }
         }
     }
@@ -348,7 +359,6 @@ class InternalAudioMediaCodecRecorder(
     private fun drainVideoEncoder() {
         val codec = videoEncoder ?: return
         val bufferInfo = MediaCodec.BufferInfo()
-        var lastPtsUs = 0L
 
         while (isDraining.get()) {
             val outIndex = runCatching { codec.dequeueOutputBuffer(bufferInfo, 10_000L) }.getOrDefault(-1)
@@ -369,10 +379,17 @@ class InternalAudioMediaCodecRecorder(
                         if (!isPaused.get()) {
                             encodedData.position(bufferInfo.offset)
                             encodedData.limit(bufferInfo.offset + bufferInfo.size)
-                            val adjustedPts = (bufferInfo.presentationTimeUs - (totalPausedNs / 1000L))
-                                .coerceAtLeast(lastPtsUs + 1L)
-                            lastPtsUs = adjustedPts
-                            bufferInfo.presentationTimeUs = adjustedPts
+                            val rawPtsUs = if (bufferInfo.presentationTimeUs >= 0L) {
+                                bufferInfo.presentationTimeUs
+                            } else {
+                                ((System.nanoTime() - sessionWallStartNs) / 1000L).coerceAtLeast(0L)
+                            }
+                            // Critical fix: subtract first frame's raw uptime PTS so MP4 starts cleanly at 00:00:00
+                            val normalizedPtsUs = videoPtsNormalizer.normalize(
+                                rawPtsUs = rawPtsUs,
+                                totalPausedUs = totalPausedNs / 1000L
+                            )
+                            bufferInfo.presentationTimeUs = normalizedPtsUs
 
                             synchronized(muxerLock) {
                                 if (muxerStarted && videoTrackIndex >= 0) {
@@ -381,7 +398,7 @@ class InternalAudioMediaCodecRecorder(
                                     }.isSuccess
                                     if (wrote) videoSampleCount.incrementAndGet()
                                 } else if (!muxerStarted) {
-                                    queuePendingSampleLocked(pendingVideoSamples, encodedData, bufferInfo)
+                                    queuePendingSampleLocked(pendingVideoSamples, encodedData, bufferInfo, keepFirstKeyframe = true)
                                     tryStartMuxerLocked()
                                 }
                             }
@@ -396,35 +413,45 @@ class InternalAudioMediaCodecRecorder(
 
     private fun feedAudioEncoder(sampleRate: Int, channelCount: Int) {
         val codec = audioEncoder ?: return
-        val shortsPerRead = 1024 * channelCount
+        val safeChannels = channelCount.coerceAtLeast(1)
+        val framesPerChunk = 1024
+        val shortsPerRead = framesPerChunk * safeChannels
         val internalBuf = ShortArray(shortsPerRead)
         val micBuf = ShortArray(shortsPerRead)
         val mixedBytes = ByteArray(shortsPerRead * 2)
-        val startTimeNs = System.nanoTime()
-        var totalSamplesSent = 0L
+        val chunkDurationMs = ((framesPerChunk * 1000L) / sampleRate.coerceAtLeast(8000)).coerceAtLeast(10L)
+        var totalFramesSent = 0L
 
         while (isCapturing.get()) {
-            val internalRead = if (internalAudioRecord?.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+            val hasInternal = internalAudioRecord?.recordingState == AudioRecord.RECORDSTATE_RECORDING
+            val hasMic = micAudioRecord?.recordingState == AudioRecord.RECORDSTATE_RECORDING
+
+            val internalRead = if (hasInternal) {
                 runCatching { internalAudioRecord?.read(internalBuf, 0, shortsPerRead) ?: 0 }.getOrDefault(0)
             } else 0
 
-            val micRead = if (micAudioRecord?.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+            val micRead = if (hasMic) {
                 runCatching { micAudioRecord?.read(micBuf, 0, shortsPerRead) ?: 0 }.getOrDefault(0)
             } else 0
 
             if (isPaused.get()) {
-                Thread.sleep(15)
+                runCatching { Thread.sleep(15) }
                 continue
             }
 
-            if (internalRead <= 0 && micRead <= 0) {
-                Thread.sleep(20)
+            val actualShorts = maxOf(internalRead, micRead)
+            val validShorts = if (actualShorts > 0) {
+                actualShorts.coerceAtMost(shortsPerRead)
+            } else {
+                // No live samples returned right now; pace silence strictly to real chunk duration
+                runCatching { Thread.sleep(chunkDurationMs) }
+                shortsPerRead
             }
+            val validBytes = validShorts * 2
 
-            val count = maxOf(internalRead, micRead, shortsPerRead)
-            val bb = ByteBuffer.wrap(mixedBytes).order(ByteOrder.LITTLE_ENDIAN)
+            val bb = ByteBuffer.wrap(mixedBytes, 0, validBytes).order(ByteOrder.LITTLE_ENDIAN)
             var sumSq = 0.0
-            for (i in 0 until shortsPerRead) {
+            for (i in 0 until validShorts) {
                 val s1 = if (i < internalRead) internalBuf[i].toInt() else 0
                 val s2 = if (i < micRead) micBuf[i].toInt() else 0
                 val mixed = (s1 + s2).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
@@ -435,7 +462,7 @@ class InternalAudioMediaCodecRecorder(
             val nowMs = System.currentTimeMillis()
             if (nowMs - lastLevelEmitMs >= 55L) {
                 lastLevelEmitMs = nowMs
-                val rms = kotlin.math.sqrt(sumSq / shortsPerRead.coerceAtLeast(1)).toFloat()
+                val rms = kotlin.math.sqrt(sumSq / validShorts.coerceAtLeast(1)).toFloat()
                 val boosted = (rms * 3.8f).coerceIn(0f, 1f)
                 ScreenRecordStateHolder.updateAudioLevel(boosted)
             }
@@ -444,15 +471,12 @@ class InternalAudioMediaCodecRecorder(
             if (inIndex >= 0) {
                 val inputBuffer = codec.getInputBuffer(inIndex)
                 inputBuffer?.clear()
-                inputBuffer?.put(mixedBytes, 0, mixedBytes.size)
-                val ptsUs = if (totalSamplesSent == 0L) {
-                    (System.nanoTime() - startTimeNs) / 1000L
-                } else {
-                    (totalSamplesSent * 1_000_000L) / sampleRate
-                }
-                totalSamplesSent += (count / channelCount.coerceAtLeast(1))
+                inputBuffer?.put(mixedBytes, 0, validBytes)
+                val ptsUs = (totalFramesSent * 1_000_000L) / sampleRate.coerceAtLeast(8000)
+                val framesInThisChunk = (validShorts / safeChannels).coerceAtLeast(1)
+                totalFramesSent += framesInThisChunk
                 runCatching {
-                    codec.queueInputBuffer(inIndex, 0, mixedBytes.size, ptsUs, 0)
+                    codec.queueInputBuffer(inIndex, 0, validBytes, ptsUs, 0)
                 }
             }
         }
@@ -465,7 +489,7 @@ class InternalAudioMediaCodecRecorder(
                     eosIndex,
                     0,
                     0,
-                    (totalSamplesSent * 1_000_000L) / sampleRate,
+                    (totalFramesSent * 1_000_000L) / sampleRate.coerceAtLeast(8000),
                     MediaCodec.BUFFER_FLAG_END_OF_STREAM
                 )
             }
@@ -475,7 +499,6 @@ class InternalAudioMediaCodecRecorder(
     private fun drainAudioEncoder() {
         val codec = audioEncoder ?: return
         val bufferInfo = MediaCodec.BufferInfo()
-        var lastPtsUs = 0L
 
         while (isDraining.get()) {
             val outIndex = runCatching { codec.dequeueOutputBuffer(bufferInfo, 10_000L) }.getOrDefault(-1)
@@ -496,9 +519,11 @@ class InternalAudioMediaCodecRecorder(
                         if (!isPaused.get()) {
                             encodedData.position(bufferInfo.offset)
                             encodedData.limit(bufferInfo.offset + bufferInfo.size)
-                            val adjustedPts = bufferInfo.presentationTimeUs.coerceAtLeast(lastPtsUs + 1L)
-                            lastPtsUs = adjustedPts
-                            bufferInfo.presentationTimeUs = adjustedPts
+                            val normalizedPtsUs = audioPtsNormalizer.normalize(
+                                rawPtsUs = bufferInfo.presentationTimeUs.coerceAtLeast(0L),
+                                totalPausedUs = 0L // feedAudioEncoder pauses frame counter directly
+                            )
+                            bufferInfo.presentationTimeUs = normalizedPtsUs
 
                             synchronized(muxerLock) {
                                 if (muxerStarted && audioTrackIndex >= 0) {
@@ -507,7 +532,7 @@ class InternalAudioMediaCodecRecorder(
                                     }.isSuccess
                                     if (wrote) audioSampleCount.incrementAndGet()
                                 } else if (!muxerStarted) {
-                                    queuePendingSampleLocked(pendingAudioSamples, encodedData, bufferInfo)
+                                    queuePendingSampleLocked(pendingAudioSamples, encodedData, bufferInfo, keepFirstKeyframe = false)
                                     tryStartMuxerLocked()
                                 }
                             }
@@ -523,10 +548,19 @@ class InternalAudioMediaCodecRecorder(
     private fun queuePendingSampleLocked(
         queue: ArrayDeque<PendingSample>,
         encodedData: ByteBuffer,
-        info: MediaCodec.BufferInfo
+        info: MediaCodec.BufferInfo,
+        keepFirstKeyframe: Boolean
     ) {
-        if (queue.size >= 120) {
-            queue.removeFirst()
+        if (queue.size >= 240) {
+            if (keepFirstKeyframe && queue.size >= 2) {
+                val first = queue.removeFirst()
+                queue.removeFirst()
+                queue.addFirst(first)
+            } else if (!keepFirstKeyframe) {
+                queue.removeFirst()
+            } else {
+                return
+            }
         }
         val copy = ByteBuffer.allocate(info.size)
         val dup = encodedData.duplicate()

@@ -1,5 +1,6 @@
 package com.example.data
 
+import android.content.ClipData
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
@@ -110,16 +111,28 @@ class RecordingsRepository(private val context: Context) {
                     val relPath = if (relPathCol >= 0) cursor.getString(relPathCol).orEmpty() else ""
                     val isClip = name.startsWith("Clip_", ignoreCase = true) ||
                         relPath.contains("Clips", ignoreCase = true)
+                    val rawDuration = cursor.getLong(durCol)
+                    val rawWidth = cursor.getInt(widthCol)
+                    val rawHeight = cursor.getInt(heightCol)
+                    val needsMetaFallback = rawDuration <= 0L ||
+                        rawWidth <= 0 ||
+                        rawHeight <= 0 ||
+                        rawDuration > 12L * 3600L * 1000L
+                    val resolvedMeta = if (needsMetaFallback) {
+                        extractUriMetadata(uri)
+                    } else {
+                        Triple(rawDuration, rawWidth, rawHeight)
+                    }
                     list.add(
                         RecordedVideo(
                             id = id,
                             uriString = uri.toString(),
                             displayName = name,
-                            durationMs = cursor.getLong(durCol),
+                            durationMs = if (resolvedMeta.first > 0L) resolvedMeta.first else rawDuration.coerceAtLeast(0L),
                             sizeBytes = size,
                             dateAddedSeconds = cursor.getLong(dateCol),
-                            width = cursor.getInt(widthCol),
-                            height = cursor.getInt(heightCol),
+                            width = if (resolvedMeta.second > 0) resolvedMeta.second else rawWidth,
+                            height = if (resolvedMeta.third > 0) resolvedMeta.third else rawHeight,
                             isClip = isClip
                         )
                     )
@@ -305,8 +318,25 @@ class RecordingsRepository(private val context: Context) {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(video.displayName, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(shareIntent, "Share Video")
+        return Intent.createChooser(shareIntent, video.displayName).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    fun createOpenInGalleryIntent(video: RecordedVideo): Intent {
+        val uri = Uri.parse(video.uriString)
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "video/mp4")
+            clipData = ClipData.newRawUri(video.displayName, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return Intent.createChooser(viewIntent, video.displayName).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 }

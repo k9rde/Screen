@@ -1,10 +1,13 @@
 package com.example.ui.components
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
-import android.widget.MediaController
-import android.widget.VideoView
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +55,7 @@ import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +70,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +80,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.model.RecordedVideo
+import com.example.recorder.RecorderMath
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.LiquidGlassPalette
 import com.example.ui.theme.LocalLiquidGlass
@@ -111,8 +118,7 @@ fun PostRecordSummarySheet(
         val thumb by produceState<Bitmap?>(initialValue = null, key1 = target.uriString) {
             value = onLoadThumbnail(target.uriString)
         }
-        val totalSec = (target.durationMs / 1000L).coerceAtLeast(0L)
-        val durLabel = String.format(Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
+        val durLabel = formatMs(target.durationMs)
         val sizeLabel = String.format(Locale.US, "%.1f MB", target.sizeBytes / (1024.0 * 1024.0))
 
         Box(
@@ -308,20 +314,94 @@ fun GlassVideoTrimmerDialog(
     onSaveTrim: (startMs: Long, endMs: Long) -> Unit,
     onSaveSnapshot: (positionMs: Long) -> Unit
 ) {
+    val context = LocalContext.current
     val glass = LocalLiquidGlass.current
     val strings = LocalAppStrings.current
     val durationMs = video.durationMs.coerceAtLeast(1000L)
     var range by remember(video.uriString) { mutableStateOf(0f..durationMs.toFloat()) }
     var currentPosMs by remember(video.uriString) { mutableIntStateOf(0) }
-    var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
+    var mediaPlayer by remember(video.uriString) { mutableStateOf<MediaPlayer?>(null) }
+    var videoSurface by remember(video.uriString) { mutableStateOf<Surface?>(null) }
+    var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
+    var isPrepared by remember(video.uriString) { mutableStateOf(false) }
+    var isPlaying by remember(video.uriString) { mutableStateOf(false) }
+    var videoW by remember(video.uriString) { mutableIntStateOf(video.width) }
+    var videoH by remember(video.uriString) { mutableIntStateOf(video.height) }
 
-    LaunchedEffect(videoViewRef) {
-        while (true) {
-            val vv = videoViewRef
-            if (vv != null && vv.isPlaying) {
-                currentPosMs = vv.currentPosition
+    fun applyFitCenter(view: TextureView?, vw: Int, vh: Int) {
+        if (view == null || vw <= 0 || vh <= 0) return
+        val viewW = view.width.toFloat()
+        val viewH = view.height.toFloat()
+        if (viewW <= 0f || viewH <= 0f) return
+        val scale = minOf(viewW / vw.toFloat(), viewH / vh.toFloat())
+        val scaledW = vw * scale
+        val scaledH = vh * scale
+        val dx = (viewW - scaledW) / 2f
+        val dy = (viewH - scaledH) / 2f
+        view.setTransform(
+            Matrix().apply {
+                setScale(scaledW / viewW, scaledH / viewH)
+                postTranslate(dx, dy)
             }
-            delay(180L)
+        )
+    }
+
+    DisposableEffect(video.uriString, videoSurface) {
+        val surface = videoSurface ?: return@DisposableEffect onDispose {}
+        isPrepared = false
+        isPlaying = false
+        val mp = MediaPlayer()
+        mediaPlayer = mp
+        runCatching {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .build()
+            )
+            mp.setDataSource(context, Uri.parse(video.uriString))
+            mp.setSurface(surface)
+            mp.setOnVideoSizeChangedListener { _, w, h ->
+                if (w > 0 && h > 0) {
+                    videoW = w
+                    videoH = h
+                    applyFitCenter(textureViewRef, w, h)
+                }
+            }
+            mp.setOnPreparedListener { player ->
+                isPrepared = true
+                player.isLooping = true
+                if (player.videoWidth > 0 && player.videoHeight > 0) {
+                    videoW = player.videoWidth
+                    videoH = player.videoHeight
+                    applyFitCenter(textureViewRef, player.videoWidth, player.videoHeight)
+                }
+                player.start()
+                isPlaying = true
+            }
+            mp.prepareAsync()
+        }
+        onDispose {
+            runCatching { mp.setSurface(null) }
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.release() }
+            if (mediaPlayer === mp) mediaPlayer = null
+        }
+    }
+
+    LaunchedEffect(isPlaying, isPrepared) {
+        while (isPlaying && isPrepared) {
+            runCatching {
+                mediaPlayer?.let { mp ->
+                    val pos = mp.currentPosition
+                    currentPosMs = pos
+                    val endLimit = range.endInclusive.toInt()
+                    if (endLimit > range.start.toInt() + 200 && pos >= endLimit) {
+                        mp.seekTo(range.start.toInt())
+                    }
+                }
+            }
+            delay(160L)
         }
     }
 
@@ -332,7 +412,7 @@ fun GlassVideoTrimmerDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF030710).copy(alpha = 0.84f))
+                .background(Color(0xFF030710).copy(alpha = 0.86f))
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(16.dp),
@@ -362,30 +442,90 @@ fun GlassVideoTrimmerDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val isPortrait = videoH > videoW && videoW > 0
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(16f / 10f)
+                        .height(if (isPortrait) 310.dp else 210.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.Black)
                         .border(1.dp, glass.accentPrimary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            val mp = mediaPlayer ?: return@clickable
+                            if (!isPrepared) return@clickable
+                            runCatching {
+                                if (mp.isPlaying) {
+                                    mp.pause()
+                                    isPlaying = false
+                                } else {
+                                    mp.start()
+                                    isPlaying = true
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     AndroidView(
                         factory = { ctx ->
-                            VideoView(ctx).apply {
-                                val controller = MediaController(ctx)
-                                controller.setAnchorView(this)
-                                setMediaController(controller)
-                                setVideoURI(Uri.parse(video.uriString))
-                                setOnPreparedListener { mp: MediaPlayer ->
-                                    mp.isLooping = false
-                                    start()
+                            TextureView(ctx).apply {
+                                isOpaque = true
+                                addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                                    applyFitCenter(this, videoW, videoH)
                                 }
-                                videoViewRef = this
+                                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                                        textureViewRef = this@apply
+                                        videoSurface = Surface(st)
+                                        applyFitCenter(this@apply, videoW, videoH)
+                                    }
+
+                                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
+                                        applyFitCenter(this@apply, videoW, videoH)
+                                    }
+
+                                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                                        runCatching { mediaPlayer?.setSurface(null) }
+                                        val old = videoSurface
+                                        videoSurface = null
+                                        runCatching { old?.release() }
+                                        return true
+                                    }
+
+                                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                                }
+                                textureViewRef = this
                             }
                         },
+                        update = { view -> applyFitCenter(view, videoW, videoH) },
                         modifier = Modifier.fillMaxSize()
                     )
+
+                    if (!isPrepared) {
+                        CircularProgressIndicator(
+                            color = glass.accentSecondary,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    } else if (!isPlaying) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(Color.Black.copy(alpha = 0.55f))
+                                .border(1.dp, Color.White.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = strings.playAction,
+                                tint = glass.accentPrimary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -434,7 +574,12 @@ fun GlassVideoTrimmerDialog(
                     value = range,
                     onValueChange = { next ->
                         range = next
-                        videoViewRef?.seekTo(next.start.toInt())
+                        runCatching {
+                            if (isPrepared) {
+                                mediaPlayer?.seekTo(next.start.toInt())
+                                currentPosMs = next.start.toInt()
+                            }
+                        }
                     },
                     valueRange = 0f..durationMs.toFloat(),
                     colors = SliderDefaults.colors(
@@ -486,9 +631,4 @@ fun GlassVideoTrimmerDialog(
     }
 }
 
-fun formatMs(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    val mins = totalSec / 60L
-    val secs = totalSec % 60L
-    return String.format(Locale.US, "%02d:%02d", mins, secs)
-}
+fun formatMs(ms: Long): String = RecorderMath.formatDurationMs(ms)

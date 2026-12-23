@@ -347,7 +347,7 @@ data class RecorderSettings(
     val replayQuality: ReplayQualityPreset = ReplayQualityPreset.HIGH,
     val replayLength: ReplayLengthOption = ReplayLengthOption.SEC_30,
     val replayInternalAudio: Boolean = true,
-    val replayOrientation: VideoOrientation = VideoOrientation.LANDSCAPE,
+    val replayOrientation: VideoOrientation = VideoOrientation.AUTO,
 
     // Sound, Haptics, Updates & Screen
     val soundFxEnabled: Boolean = true,
