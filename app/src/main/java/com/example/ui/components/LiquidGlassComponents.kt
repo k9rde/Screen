@@ -75,15 +75,19 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -243,7 +247,16 @@ fun AmbientAuroraBackground(
                 val stroke1 = Stroke(width = 2.6f * density, cap = StrokeCap.Round)
                 val stroke2 = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
 
-                onDrawBehind {
+                val iw = w.toInt().coerceAtLeast(1)
+                val ih = h.toInt().coerceAtLeast(1)
+                val cachedBitmap = ImageBitmap(iw, ih)
+                val drawScope = CanvasDrawScope()
+                drawScope.draw(
+                    density = this,
+                    layoutDirection = layoutDirection,
+                    canvas = ComposeCanvas(cachedBitmap),
+                    size = size
+                ) {
                     drawRect(brush = bgBrush)
                     drawCircle(brush = orb1Brush, center = orb1Center, radius = orb1Radius)
                     drawCircle(brush = orb2Brush, center = orb2Center, radius = orb2Radius)
@@ -253,6 +266,11 @@ fun AmbientAuroraBackground(
                     drawPath(path = crest1, brush = crest1Brush, style = stroke1)
                     drawPath(path = wave2, brush = wave2Brush)
                     drawPath(path = crest2, brush = crest2Brush, style = stroke2)
+                }
+                val dstSize = IntSize(iw, ih)
+
+                onDrawBehind {
+                    drawImage(image = cachedBitmap, dstSize = dstSize)
                 }
             }
     ) {
@@ -278,7 +296,6 @@ fun LiquidGlassCard(
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val t = ((glass.cardFillAlpha - 0.04f) / 0.86f).coerceIn(0f, 1f)
     val specularTint = accentTint ?: glass.accentPrimary
-    val tiltState = LocalGyroTilt.current
 
     val topFill = remember(accentTint, t) {
         if (accentTint != null) {
@@ -331,16 +348,13 @@ fun LiquidGlassCard(
             .drawWithCache {
                 val rPx = cornerRadius.toPx()
                 val cr = androidx.compose.ui.geometry.CornerRadius(rPx, rPx)
-                val fillBrush = Brush.verticalGradient(listOf(topFill, bottomFill))
-                val sheenBrush = Brush.verticalGradient(
-                    colors = listOf(Color.White.copy(alpha = topSheenAlpha), Color.Transparent),
-                    startY = 0f,
-                    endY = size.height * 0.28f
-                )
-                val bounceBrush = Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, specularTint.copy(alpha = bottomBounceAlpha)),
-                    startY = size.height * 0.72f,
-                    endY = size.height
+                val topGlassHighlight = lerp(topFill, Color.White, topSheenAlpha * 0.55f)
+                val bottomGlassBounce = lerp(bottomFill, specularTint, bottomBounceAlpha * 0.65f)
+                val unifiedFillBrush = Brush.verticalGradient(
+                    0f to topGlassHighlight,
+                    0.28f to topFill,
+                    0.74f to bottomFill,
+                    1f to bottomGlassBounce
                 )
                 val borderStroke = Stroke(width = borderWidth.toPx())
                 val staticBorderBrush = Brush.linearGradient(
@@ -354,25 +368,9 @@ fun LiquidGlassCard(
                 )
 
                 onDrawWithContent {
-                    drawRect(brush = fillBrush)
+                    drawRect(brush = unifiedFillBrush)
                     drawContent()
-                    drawRect(brush = sheenBrush)
-                    drawRect(brush = bounceBrush)
-                    val tilt = tiltState.value
-                    val borderBrush = if (tilt == Offset.Zero) {
-                        staticBorderBrush
-                    } else {
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = borderTopAlpha),
-                                specularTint.copy(alpha = borderTopAlpha * 0.85f),
-                                Color.White.copy(alpha = borderBottomAlpha)
-                            ),
-                            start = Offset(tilt.x * 220f, tilt.y * 160f),
-                            end = Offset(size.width + tilt.x * 220f, size.height + tilt.y * 160f)
-                        )
-                    }
-                    drawRoundRect(brush = borderBrush, cornerRadius = cr, style = borderStroke)
+                    drawRoundRect(brush = staticBorderBrush, cornerRadius = cr, style = borderStroke)
                 }
             }
             .then(clickModifier)
@@ -488,25 +486,23 @@ fun GlowingCircleIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp
 ) {
+    val fillBrush = remember(glowColor) {
+        Brush.linearGradient(
+            listOf(glowColor.copy(alpha = 0.20f), glowColor.copy(alpha = 0.08f))
+        )
+    }
+    val borderBrush = remember(glowColor) {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), glowColor.copy(alpha = 0.48f)))
+    }
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(size)
-            .shadow(
-                elevation = 10.dp,
-                shape = CircleShape,
-                ambientColor = glowColor.copy(alpha = 0.45f),
-                spotColor = glowColor.copy(alpha = 0.62f)
-            )
             .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(glowColor.copy(alpha = 0.18f), glowColor.copy(alpha = 0.08f))
-                )
-            )
+            .background(fillBrush)
             .border(
                 width = 1.dp,
-                brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), glowColor.copy(alpha = 0.42f))),
+                brush = borderBrush,
                 shape = CircleShape
             )
             .clickable(onClick = onClick),

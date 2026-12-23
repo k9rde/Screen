@@ -25,6 +25,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -458,7 +460,12 @@ class MainActivity : ComponentActivity() {
                             style = settings.cursorStyle,
                             sizeOption = settings.cursorSize
                         ) {
-                        when (selectedMainTab) {
+                        Crossfade(
+                            targetState = selectedMainTab,
+                            animationSpec = tween(durationMillis = 140),
+                            label = "main_tab_crossfade"
+                        ) { currentTab ->
+                        when (currentTab) {
                             MainTab.VIDEOS -> VideosScreen(
                                 settings = settings,
                                 status = status,
@@ -564,6 +571,7 @@ class MainActivity : ComponentActivity() {
                                 onSetLiveAudioRing = viewModel::setLiveAudioRingEnabled,
                                 onSetGyroShimmer = viewModel::setGyroShimmerEnabled
                             )
+                        }
                         }
 
                         // Floating Dark Liquid Glass Bottom Navigation Bar (audioLevel isolated so MainActivity never recomposes 18x/s)
